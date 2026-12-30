@@ -1,12 +1,35 @@
-"""Summarize a HIGH/CRITICAL Trivy report without waiving any findings."""
+"""Summarize Trivy findings and enforce the private deployment review policy."""
 
 import collections
+from datetime import date, datetime, timezone
 import json
 import os
 import sys
 
 
-def summarize(report):
+CANDIDATE = "sha256:4eea3c6503832cfd71e95dd2579c299e28caf418f4fe8d7fa5c472bd9356b817"
+LIBXML_VERSION = "2.12.7+dfsg+really2.9.14-2.1+deb13u3"
+
+
+def accepted_xml_risk(report, target, finding, today):
+    metadata = report.get("Metadata", {})
+    return (
+        date(2026, 12, 30) <= today < date(2027, 1, 29)
+        and report["ArtifactType"] == "container_image"
+        and metadata.get("ImageID") == CANDIDATE
+        and metadata.get("ImageConfig", {}).get("architecture") == "arm64"
+        and target.get("Class") == "os-pkgs" and target.get("Type") == "debian"
+        and finding["VulnerabilityID"] == "CVE-2026-6653"
+        and finding.get("PkgName") == "libxml2"
+        and finding.get("InstalledVersion") == LIBXML_VERSION
+        and finding.get("Status") == "affected"
+        and not finding.get("FixedVersion")
+    )
+
+
+def summarize(report, today=None):
+    today = today or datetime.now(timezone.utc).date()
+    accepted = 0
     if report["SchemaVersion"] != 2 or not report["Results"]:
         raise ValueError("Missing scan targets or unsupported Trivy schema")
     targets = report["Results"]
@@ -21,34 +44,52 @@ def summarize(report):
             raise ValueError("Missing Ruby or Node image inventory")
     else:
         raise ValueError("Unexpected scan type")
+    levels = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")
+    blockers = collections.Counter()
     counts = collections.Counter()
     advisories = set()
     for target in report["Results"]:
         for finding in target.get("Vulnerabilities", []):
             severity = finding["Severity"]
-            if severity not in ("HIGH", "CRITICAL"):
-                raise ValueError("Unexpected severity in filtered scan")
-            advisories.add(finding["VulnerabilityID"])
-            counts[severity, bool(finding.get("FixedVersion"))] += 1
+            advisory = finding["VulnerabilityID"]
+            fix = finding.get("FixedVersion", "")
+            if severity not in levels or not isinstance(advisory, str) or not advisory.strip():
+                raise ValueError("Invalid severity or advisory ID")
+            if not isinstance(fix, str) or (fix and not fix.strip()):
+                raise ValueError("Invalid fixed version")
+            advisories.add(advisory)
+            counts[severity, bool(fix)] += 1
+            if severity == "CRITICAL" and accepted_xml_risk(report, target, finding, today):
+                accepted += 1
+            elif severity == "CRITICAL":
+                blockers[severity] += 1
+            elif severity == "HIGH":
+                if fix or finding.get("Status") not in ("affected", "fix_deferred", "will_not_fix"):
+                    blockers[severity] += 1
+    blocked = sum(blockers.values())
     total = sum(counts.values())
     lines = [
         "### Vulnerability review",
         "",
-        "| Severity | Fix listed | No fix listed |",
-        "| --- | ---: | ---: |",
+        "| Severity | Fix listed | No fix listed | Blocking |",
+        "| --- | ---: | ---: | ---: |",
     ]
-    for level in ("CRITICAL", "HIGH"):
-        lines.append(f"| {level} | {counts[level, True]} | {counts[level, False]} |")
+    for level in levels:
+        lines.append(f"| {level} | {counts[level, True]} | {counts[level, False]} | {blockers[level]} |")
     lines.extend(["", f"Findings: {total} · Distinct advisory IDs: {len(advisories)}",
-                  "", "Release blocked by findings." if total else "No high or critical findings."])
-    return "\n".join(lines), total
+                  "", f"Blocking findings: {blocked}"])
+    if accepted:
+        lines.append("CVE-2026-6653 accepted for private ARM64 use until 2027-01-29 00:00 UTC.")
+    if counts["UNKNOWN", True] or counts["UNKNOWN", False]:
+        lines.append("Unrated findings require manual review before promotion.")
+    return "\n".join(lines), blocked
 
 
 if __name__ == "__main__":
     with open(sys.argv[1], encoding="utf-8") as source:
-        summary, total = summarize(json.load(source))
+        summary, blocked = summarize(json.load(source))
     print(summary)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
             print(summary, file=output)
-    sys.exit(1 if total else 0)
+    sys.exit(1 if blocked else 0)

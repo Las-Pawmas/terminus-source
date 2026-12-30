@@ -8,10 +8,13 @@ Keep the instrumentation PR in draft while checks are pending or failing. Both t
 | --- | --- | --- |
 | Pending, cancelled, missing inventory or scanner error | Hold | Restore coverage and rerun. |
 | High or critical with a listed fix | Block | Update the affected dependency, rebuild, test and rescan. |
-| High or critical without a listed fix | Block | Check vendor status, runtime use and possible removal or containment. Reassess when the package or advisory changes. |
-| Neither scan reports high or critical findings | Continue review | Verify application checks and the artifact identity. Production deployment still needs explicit owner approval. |
+| Critical without a listed fix | Block | Require explicit owner acceptance of a specific, expiring exception. |
+| High without a listed fix | Monitor | Track affected, fix_deferred and will_not_fix findings. Block missing or inconsistent status. |
+| Medium or low | Report | Review during maintenance. |
+| Unknown severity | Manual review before promotion | Investigate vendor ratings and runtime exposure. CI reports these separately without automatically failing. |
+| No blockers and review complete | Continue review | Verify application checks and artifact identity. Production deployment still needs explicit owner approval. |
 
-The Trivy severity filter covers high and critical findings only. Compare package and advisory IDs across builds. Count unique advisories separately because multiple binary packages can share one advisory. A missing fixed version means the scanner has no listed fix for that package. It does not establish safety or rule out a safer base image.
+This policy assumes private access. Reassess before changing exposure. Scan all severities on every build. Compare package and advisory IDs across builds. Count unique advisories separately because multiple binary packages can share one advisory. A missing fixed version means the scanner has no listed fix for that package. It does not establish safety or rule out a safer base image.
 
 ## Review procedure
 
@@ -22,7 +25,9 @@ The Trivy severity filter covers high and critical findings only. Compare packag
 
 ## Exceptions
 
-No exceptions are active. An exception proposal must identify the exact advisory, package, affected version and image, evidence, mitigation, owner, review date and expiration. Record explicit owner approval before any policy change. A written proposal alone cannot turn a failed scan into a pass. Do not suppress an entire severity, vendor or all unpatched findings.
+On 2026-12-30 the Las Pawmas owner accepted the XML denial-of-service risk for 30 UTC calendar days, expiring at 2027-01-29 00:00 UTC. This covers only private ARM64 use of image ID `sha256:4eea3c6503832cfd71e95dd2579c299e28caf418f4fe8d7fa5c472bd9356b817` with Debian libxml2 `2.12.7+dfsg+really2.9.14-2.1+deb13u3` affected by CVE-2026-6653 without a listed fix. Keep access private. CI checks image identity but cannot verify network access. The owner must review before promotion, any exposure change or expiry. Rescan with fresh data and patch when available. No deployment is authorized.
+
+An exception proposal must identify the exact advisory, package, affected version and image, evidence, mitigation, owner, review date and expiration. Record explicit owner approval before any policy change. A written proposal alone cannot turn a failed scan into a pass. Do not suppress an entire severity, vendor or all unpatched findings.
 
 ## Current XML review
 

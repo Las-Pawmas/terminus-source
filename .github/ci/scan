@@ -12,14 +12,8 @@ tar -xzf "$dir/trivy.tgz" -C "$dir" trivy
 mode=$1
 shift
 # Preserve the full table in the job log. Scanner errors fail before reporting.
-status=0
-"$dir/trivy" "$mode" --scanners vuln --severity HIGH,CRITICAL --exit-code 42 \
-  --no-progress --format json --output "$dir/report.json" "$@" || status=$?
-if [[ "$status" != 0 && "$status" != 42 ]]; then
-  echo "Trivy failed to complete the scan (exit $status)." >&2
-  exit "$status"
-fi
+# Python decides which findings block. Scanner and conversion errors still fail immediately.
+"$dir/trivy" "$mode" --scanners vuln --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 0 \
+  --no-progress --format json --output "$dir/report.json" "$@"
 "$dir/trivy" convert --format table "$dir/report.json"
 python3 "$(dirname "$0")/scan-summary.py" "$dir/report.json"
-# A disagreement between the scanner and summary must also fail the job.
-exit "$status"

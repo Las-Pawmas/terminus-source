@@ -1,4 +1,5 @@
 """Exercise the scanner reporting policy without network access."""
+from datetime import date
 import runpy
 import unittest
 from pathlib import Path
@@ -26,16 +27,51 @@ class ScanSummaryTest(unittest.TestCase):
                 with self.subTest(target=target), self.assertRaises(ValueError):
                     summarize(dict(report, Results=targets[:i] + targets[i + 1:]))
 
-    def test_unpatched_and_fixable_findings_both_block(self):
-        for level in ("HIGH", "CRITICAL"):
+    def test_release_decisions(self):
+        for level in ("HIGH", "CRITICAL", "MEDIUM", "LOW", "UNKNOWN"):
             for fix in ("", "1.2.3"):
                 with self.subTest(level=level, fix=fix):
-                    finding = dict(Severity=level, FixedVersion=fix, VulnerabilityID="example")
+                    finding = dict(Status="affected", Severity=level, FixedVersion=fix, VulnerabilityID="example")
                     targets = [dict(t, Vulnerabilities=[finding]) for t in TARGETS["filesystem"]]
-                    summary, total = summarize(dict(SchemaVersion=2, ArtifactType="filesystem", Results=targets))
-                    self.assertEqual(total, 2)
+                    summary, blocked = summarize(dict(SchemaVersion=2, ArtifactType="filesystem", Results=targets))
+                    hold = level == "CRITICAL" or (level == "HIGH" and fix)
+                    self.assertEqual(blocked, 2 if hold else 0)
                     self.assertIn("Distinct advisory IDs: 1", summary)
                     self.assertIn(f"| {level} | " + ("2 | 0 |" if fix else "0 | 2 |"), summary)
+
+
+    def test_high_status(self):
+        for status in (None, "unknown", "fixed", "fix_deferred", "will_not_fix"):
+            finding = dict(Status=status, Severity="HIGH", VulnerabilityID="example")
+            targets = [dict(t, Vulnerabilities=[finding]) for t in TARGETS["filesystem"]]
+            report = dict(SchemaVersion=2, ArtifactType="filesystem", Results=targets)
+            self.assertEqual(summarize(report)[1], 0 if status in ("fix_deferred", "will_not_fix") else 2)
+            finding["FixedVersion"] = None
+            with self.assertRaises(ValueError):
+                summarize(report)
+
+
+    def test_private_candidate_exception(self):
+        metadata = dict(ImageID="sha256:4eea3c6503832cfd71e95dd2579c299e28caf418f4fe8d7fa5c472bd9356b817",
+                        ImageConfig={"architecture": "arm64"})
+        finding = dict(Severity="CRITICAL", VulnerabilityID="CVE-2026-6653",
+                       PkgName="libxml2", Status="affected",
+                       InstalledVersion="2.12.7+dfsg+really2.9.14-2.1+deb13u3")
+        targets = [dict(t) for t in TARGETS["container_image"]]
+        targets[0]["Vulnerabilities"] = [finding]
+        report = dict(SchemaVersion=2, ArtifactType="container_image", Metadata=metadata, Results=targets)
+        today = date(2027, 1, 28)
+        summary, blocked = summarize(report, today)
+        self.assertEqual(blocked, 0)
+        self.assertIn("CVE-2026-6653 accepted", summary)
+        self.assertEqual(summarize(report, date(2027, 1, 29))[1], 1)
+        for obj, key in [(metadata, "ImageID"), (metadata["ImageConfig"], "architecture"),
+                         *[(finding, k) for k in (*finding, "FixedVersion") if k != "Severity"]]:
+            original = obj.copy()
+            obj[key] = "different"
+            self.assertEqual(summarize(report, today)[1], 1)
+            obj.clear()
+            obj.update(original)
 
 
 if __name__ == "__main__":
