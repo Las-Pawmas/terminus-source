@@ -62,7 +62,7 @@ Home Assistant integration testing and a demo dashboard are out of scope. Automa
 
 ### Phase 03 — Continuous Integration
 
-Status: Not started.
+Status: Step 21 in progress on draft PR #1. The read-only workflow groups Ruby lint and tests, dependency scanning, and native ARM64 BuildKit build and image scanning into three jobs. High and critical findings fail the relevant scan. Test services are disposable and the image archive stays on its runner. Local actionlint and Bash syntax checks passed. Hosted checks pending.
 
 - Review existing upstream GitHub Actions workflows before enabling or modifying them.
 - Establish an appropriate CI workflow for the Las Pawmas branch.
@@ -137,7 +137,8 @@ Status: In progress locally on feature/otel-instrumentation. Local instrumentati
 - Verified nine unauthenticated page probes returned 302 and all appeared in Tempo under their features after batching. Browser verification of Devices, GET and 2xx found an earlier 39 ms request with two PostgreSQL SELECT spans and working Tempo links. No authenticated writes were performed. Live form workflows and bulk actions remain unverified.
 - Step 19 verified two healthy ARM64 k3s nodes and the existing Helm deployment through a temporary SSM tunnel. No production changes. No recovery point confirmed. Plan an isolated release with independent storage and credentials. Keep original data for rollback and require explicit approval before cutover or scaling down the original.
 - Step 20 checkpoint covers application telemetry on feature/otel-instrumentation in the public Las Pawmas fork and local platform configuration on main in private Las-Pawmas/observability. Offline smoke tests passed again, including all 107 route and form cases. No upstream publication.
-- Next, establish fork CI for tests, dependency and image scans, then validate a versioned ARM64 artifact locally before considering AWS deployment.
+- After detachment, verified draft [PR #1](https://github.com/Las-Pawmas/terminus-source/pull/1) within the standalone Las Pawmas repository from feature/otel-instrumentation into las-pawmas. Head 157351e2 covers nine files. GitHub reported no merge conflicts and zero checks. Leave the draft unmerged pending CI validation.
+- Next, validate GitHub Actions CI for tests, dependency and image scans, then validate a versioned ARM64 artifact locally before considering AWS deployment.
 - Assess sustained overhead and span volume before promotion. One synchronization trace contained 371 spans. CI, vulnerability scanning, retention expiry, authenticated display flows and multi-node operation remain unverified. No Home Assistant integration testing or production changes.
 
 Before each instrumentation step, show the proposed commands or diff, explain the syntax, purpose, trade-offs and validation, then wait for explicit owner approval. After execution, review the evidence together before proposing the next step.

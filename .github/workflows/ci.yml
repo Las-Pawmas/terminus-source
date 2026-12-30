@@ -1,0 +1,80 @@
+name: Terminus CI
+
+on:
+  pull_request:
+    branches: [las-pawmas]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [las-pawmas]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terminus-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application:
+    name: Ruby quality and application tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HANAMI_ENV: test
+      HANAMI_PORT: "2300"
+      API_URI: http://localhost:2300
+      KEYVALUE_URL: redis://127.0.0.1:6379/1
+      DATABASE_URL: postgres:///terminus_test
+      COVERAGE: "no"
+      BUNDLE_FROZEN: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          bundler-cache: true
+      - name: Check Ruby syntax and lint telemetry
+        run: |
+          git ls-files -z '*.rb' config.ru Gemfile | xargs -0 -n1 -P4 ruby -c > /dev/null
+          bundle exec rubocop --only Lint --ignore-disable-comments config/initializers/otel*.rb config/initializers/opentelemetry.rb spec/telemetry_smoke.rb
+      - name: Test telemetry isolation and propagation
+        run: bundle exec ruby spec/telemetry_smoke.rb
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Prepare disposable test services and assets
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y imagemagick redis-server
+          sudo systemctl start redis-server postgresql
+          sudo -u postgres createuser --createdb "$USER"
+          mkdir -p log tmp
+          npm ci
+          bin/hanami db prepare
+          bin/hanami assets compile
+      - name: Run RSpec
+        run: bundle exec rspec
+
+  dependencies:
+    name: Dependency vulnerability scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/ci/scan fs .
+
+  image:
+    name: ARM64 build and image vulnerability scan
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build Linux ARM64 image with standalone BuildKit
+        run: bash .github/ci/build-arm64
+      - name: Scan the exact image archive
+        run: bash .github/ci/scan image --input "$RUNNER_TEMP/terminus.tar"
