@@ -37,6 +37,13 @@ gem "nori", "~> 2.7"
 gem "opentelemetry-exporter-otlp", "0.37.1", require: false
 gem "opentelemetry-instrumentation-pg", "0.37.2", require: false
 gem "opentelemetry-instrumentation-rack", "0.32.0", require: false
+gem "opentelemetry-exporter-otlp-logs", "0.7.1", require: false
+gem "opentelemetry-exporter-otlp-metrics", "0.15.2", require: false
+gem "opentelemetry-instrumentation-redis", "0.29.1", require: false
+gem "opentelemetry-instrumentation-sidekiq", "0.29.1", require: false
+gem "opentelemetry-instrumentation-http", "0.31.0", require: false
+gem "opentelemetry-metrics-sdk", "0.24.1", require: false
+gem "opentelemetry-logs-sdk", "0.8.1", require: false
 gem "opentelemetry-sdk", "1.14.0", require: false
 gem "pg", "~> 1.6", force_ruby_platform: true
 gem "pipeable", "~> 2.0"

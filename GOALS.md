@@ -10,7 +10,7 @@ The objective is not simply to customize Terminus. It is to establish a repeatab
 
 - AWS region: us-west-2.
 - Infrastructure provisioned through Terraform and HCP Terraform.
-- Single-node k3s Kubernetes cluster running on EC2.
+- Two-node k3s cluster on EC2 with an ARM64 control plane and worker.
 - Private hybrid connectivity between AWS and the home network using WireGuard.
 - AWS Systems Manager for administrative host access.
 - Existing production Terminus deployment running version 0.90.0.
@@ -25,7 +25,7 @@ The Las Pawmas GitHub organization contains:
 - cloud-foundation: Terraform-managed AWS infrastructure.
 - terminus: Kubernetes deployment manifests.
 - terminus-source: Fork of the upstream Terminus application source code.
-- observability: Shared configuration for the local OpenTelemetry gateway, Tempo trace storage and Grafana OSS. External export requires separate approval.
+- observability: Shared configuration for the local OpenTelemetry gateway, Tempo trace storage, Prometheus metrics, Loki operation logs, Kubernetes infrastructure monitoring, Grafana OSS and provisioned dashboards. External export requires separate approval.
 
 ### Development Architecture
 
@@ -42,7 +42,7 @@ The Las Pawmas GitHub organization contains:
 6. Establish isolated development and production application environments.
 7. Instrument Terminus using vendor-neutral OpenTelemetry.
 8. Collect application and infrastructure logs, metrics and distributed traces.
-9. Use the upstream OpenTelemetry Collector with local Tempo and Grafana OSS for development. Evaluate Grafana Cloud Free later for production.
+9. Use the upstream OpenTelemetry Collector with local Tempo and Grafana OSS for development. Plan to receive AWS telemetry on the Mac over WireGuard, keeping application availability independent of the monitoring stack.
 10. Implement continuous delivery and controlled artifact promotion.
 11. Explore GitOps as a future evolution of the delivery platform.
 

@@ -43,7 +43,7 @@ Owner confirmation: A custom extension polls the Home Assistant REST API directl
 Status: Owner accepted the uninstrumented local environment as ready for instrumentation.
 
 - Reviewed doc/docker.adoc, Dockerfile, compose.yml, entrypoint, manifests and lockfiles. No build, installation or runtime test performed.
-- Local macOS is arm64. Platform Terraform declares T4g control plane and worker instances. Target linux/arm64. Live node count and architecture remain unverified. Reconcile the declared worker with the single-node description before capacity planning.
+- Local macOS is arm64. Platform Terraform declares T4g control plane and worker instances. Target linux/arm64. Step 19 verified the two-node ARM64 cluster.
 - Owner selected local k3s on macOS. Homebrew installed Lima 2.3.2. The Mac has 8 CPUs and 16 GiB RAM. Allocate 4 CPUs, 6 GiB RAM and a 50 GiB sparse disk to terminus-dev.
 - Use a clean source snapshot of tag 0.90.0 (2d39da92), without OTel or private configuration. Build with BuildKit and import locally into k3s.
 - Record source SHA separately from the image ID and reported version. The Dockerfile clones upstream Git metadata, which config/settings.rb reads. Node 24 in Docker differs from .node-version (26.15.1). Base tags and OS packages can change.
@@ -87,19 +87,19 @@ Status: Not started.
 
 ### Phase 05 — Observability Foundation
 
-Status: Local trace gateway operational. External export and infrastructure telemetry remain pending.
+Status: Local gateway, infrastructure monitoring and dashboards operational. AWS telemetry delivery remains pending.
 
 - Steps 8A–8C completed. Created private Las-Pawmas/observability with local README and environments/development/values.yaml checkpointed at 299c4cc. Installed gateway chart 0.185.0 with digest-pinned otelcol-k8s 0.167.0 in local observability. Web reached port 4318. Database pod reached its own service but was blocked from the gateway. Gateway egress denied by policy. Early usage sample was 1m CPU and 21 MiB RAM.
-- Create a Grafana Cloud Free account with owner approval.
+- Plan AWS delivery to the Mac over WireGuard. Add environment and cluster attributes, dashboard filters and bounded persistent queues.
 - Configure secure OTLP export.
 - Collect Kubernetes, container and host telemetry.
 - Validate telemetry ingestion.
 - Establish resource consumption and telemetry volume baselines.
-- Ensure free-tier limits are respected.
+- Measure AWS egress and storage use before cutover.
 
 ### Phase 06 — Application Instrumentation
 
-Status: In progress locally on feature/otel-instrumentation. CI and the shared Collector remain pending.
+Status: In progress locally on feature/otel-instrumentation. Local instrumentation and monitoring through Step 18 are deployed. CI validation remains pending.
 
 - Reviewed published gem requirements and pinned opentelemetry-sdk 1.14.0 and opentelemetry-instrumentation-rack 0.32.0. Ruby syntax check passed.
 - Step 3B resolved nine new gems in a disposable Linux ARM64 container with Ruby 4.0.10 and Bundler 4.1.3. Gemfile.lock gained 37 lines with no deletions or existing version changes. No instrumentation activated.
@@ -122,7 +122,23 @@ Status: In progress locally on feature/otel-instrumentation. CI and the shared C
 - Authenticated Terminus page rendering and valid device delivery remain untested.
 - Step 10 deployed monolithic Tempo 3.1.2 (chart 3.2.2, 5 GiB, 24h retention) and Grafana OSS 13.4.1 (chart 15.7.1, 1 GiB) in local observability. Gateway revision 6 exports to Tempo over OTLP/HTTP and keeps basic debug counts. Policy permits gateway DNS and Tempo only. No external export. Lima and grafana-local.service expose Grafana on loopback port 3000. All pods were ready after VM restart.
 - Grafana data source health passed. TraceQL found trace a5a6a90eb7a592758f37dd25564a9827 from a synthetic missing device. Grafana Explore rendered GET /api/display (404, 73.07 ms) with a PostgreSQL SELECT child (462.42 microseconds). One post-startup memory sample showed Grafana 260 MiB, Tempo 24 MiB and gateway 24 MiB. Retention expiry and sustained load remain untested.
-- Next, review the local trace in Explore before proposing Valkey instrumentation.
+- Owner verified the local trace in Explore. Step 10 checkpoints are 646f0305 in terminus-source and fa62190 in observability.
+- Step 11 deployed Prometheus v3.17.0 (chart 31.3.4) on local k3s using a 2 GiB volume, 3d retention and 1GB block threshold. The gateway now sends trace-derived counters and duration histograms over OTLP/HTTP every 15s. The installed span_metrics connector is alpha. These metrics cover filtered spans only.
+- Grafana provisions Terminus · Application Overview from dashboards/terminus-overview.json. Verified both data sources, 14 PromQL queries and all 12 panels, including the two Tempo tables. Five synthetic unknown-device requests raised both HTTP 404 and PG SELECT counters and both histogram counts from 1 to 6. A spot check showed Prometheus 41 MiB and 6m CPU, node memory 37%. No sustained load test performed.
+- The owner authorized continuing through Kubernetes monitoring in local development. Steps 12–17 use localhost/terminus:0.90.0-otel17-669b7184b66b for web and worker on terminus-dev. Both containers are ready. The deployment was patched locally and a chart upgrade could overwrite it. The sibling observability README records settings and rollback.
+- Step 12 enabled Redis client instrumentation for Valkey with statement omission, bounded operation names and no standalone polling spans. A read-only PING returned PONG and produced PING and PIPELINED client spans in a synthetic trace.
+- Step 13 enabled Sidekiq producer and consumer spans. Initially, suppressed poller work overwrote delayed-job context. Preserving the original traceparent fixed missing processing spans. The extended smoke test passed and five worker events matched Tempo span IDs after rollout.
+- Step 14 verified HTTP.rb GET spans nested with database activity in a real worker trace. Propagation is limited to job payloads. Offline tests checked header isolation and redaction of private markers.
+- Step 15 added terminus_operations_total independently of trace sampling. Prometheus reported five completed attempts and one synthetic /api/display 4xx after rollout. Unmarked health checks remain excluded. GET /up returned 200.
+- Step 16 deployed Loki 3.6.7 locally with a 2 GiB claim and 48h retention. Only selected operation events are shipped. Grafana resolved a synthetic web event to its server span and PostgreSQL child after batching. Older logs may outlive Tempo traces.
+- Step 17 deployed a separate single-node Collector using kubeletstats and k8s_cluster with read-only RBAC and TLS verification. Grafana rendered Terminus · Application and Kubernetes without panel errors. All ten PromQL queries and the Loki panel returned data. Node readiness was 1 and unready containers in both monitored namespaces totaled 0. Observability assets are in the sibling repository.
+- Step 18 approved and deployed locally. Web and worker run localhost/terminus:0.90.0-otel18-02c3c7450c94. Grafana revision 4 adds Terminus · Feature Traces (uid terminus-features) alongside the original dashboards. Filters cover feature, method and response class. Each trace follows a single request and its descendants. Redirects can lead to separate requests.
+- The route allowlist covers 98 web method/path pairs and seven existing API reads. All 107 offline Rack cases passed including PUT and DELETE form overrides. Private-marker and numeric ID checks passed. Login, query strings, unknown paths and API writes remain excluded. Both containers were ready and /up returned 200.
+- Verified nine unauthenticated page probes returned 302 and all appeared in Tempo under their features after batching. Browser verification of Devices, GET and 2xx found an earlier 39 ms request with two PostgreSQL SELECT spans and working Tempo links. No authenticated writes were performed. Live form workflows and bulk actions remain unverified.
+- Step 19 verified two healthy ARM64 k3s nodes and the existing Helm deployment through a temporary SSM tunnel. No production changes. No recovery point confirmed. Plan an isolated release with independent storage and credentials. Keep original data for rollback and require explicit approval before cutover or scaling down the original.
+- Step 20 checkpoint covers application telemetry on feature/otel-instrumentation in the public Las Pawmas fork and local platform configuration on main in private Las-Pawmas/observability. Offline smoke tests passed again, including all 107 route and form cases. No upstream publication.
+- Next, establish fork CI for tests, dependency and image scans, then validate a versioned ARM64 artifact locally before considering AWS deployment.
+- Assess sustained overhead and span volume before promotion. One synchronization trace contained 371 spans. CI, vulnerability scanning, retention expiry, authenticated display flows and multi-node operation remain unverified. No Home Assistant integration testing or production changes.
 
 Before each instrumentation step, show the proposed commands or diff, explain the syntax, purpose, trade-offs and validation, then wait for explicit owner approval. After execution, review the evidence together before proposing the next step.
 
