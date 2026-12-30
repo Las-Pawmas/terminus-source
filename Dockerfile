@@ -10,8 +10,8 @@ FROM docker.io/library/ruby:4.0.10-slim@sha256:a8dbaa17068941812c9eeee3cfccf8ee4
 LABEL org.opencontainers.image.base.name=terminus
 LABEL org.opencontainers.image.title=Terminus
 LABEL org.opencontainers.image.description="A TRMNL server."
-LABEL org.opencontainers.image.authors="TRMNL <engineering@usetrmnl.com>"
-LABEL org.opencontainers.image.vendor=TRMNL
+LABEL org.opencontainers.image.authors="Las Pawmas and Terminus contributors"
+LABEL org.opencontainers.image.vendor="Las Pawmas"
 
 ENV LANG=C.UTF-8
 ENV RACK_ENV=production
@@ -59,8 +59,6 @@ STEPS
 COPY .ruby-version Gemfile Gemfile.lock ./
 
 RUN <<STEPS
-  git clone --bare --depth 1 --single-branch https://github.com/usetrmnl/terminus .git
-  git -C .git fetch --tags
   bundle install
   rm -rf "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git
 STEPS
@@ -85,6 +83,12 @@ RUN <<STEPS
 STEPS
 
 FROM base
+ARG SOURCE_REVISION=local
+ARG TERMINUS_VERSION=0.90.0
+ENV GIT_TAG=${TERMINUS_VERSION} GIT_LATEST_SHA=${SOURCE_REVISION}
+LABEL org.opencontainers.image.revision="${SOURCE_REVISION}" \
+      org.opencontainers.image.version="${TERMINUS_VERSION}-lp.${SOURCE_REVISION}" \
+      org.opencontainers.image.source="https://github.com/Las-Pawmas/terminus-source"
 COPY --from=assets /usr/local/bin/node /usr/local/bin/node
 COPY --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --from=build /app /app

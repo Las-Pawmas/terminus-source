@@ -3,10 +3,10 @@
 :figure-caption!:
 
 :csp_link: link:https://hanakai.org/learn/hanami/v3.0/actions/content-security-policy[Content Security Policy]
-:doc_docker_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/docker.adoc[Docker]
-:doc_extensions_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/extensions.adoc[Extensions]
-:doc_jobs_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/jobs.adoc[Jobs]
-:doc_raspberry_pi_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/raspberry_pi.adoc[Raspberry PI]
+:doc_docker_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/docker.adoc[Docker]
+:doc_extensions_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/extensions.adoc[Extensions]
+:doc_jobs_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/jobs.adoc[Jobs]
+:doc_raspberry_pi_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/raspberry_pi.adoc[Raspberry PI]
 :ferrum_link: link:https://ferrum.rubycdp.com[Ferrum]
 :http_link: link:https://github.com/httprb/http[HTTP]
 :postgres_link: link:https://www.postgresql.org[PostgreSQL]

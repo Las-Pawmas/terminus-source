@@ -34,3 +34,17 @@ An exception proposal must identify the exact advisory, package, affected versio
 ## Current XML review
 
 [Debian tracks CVE-2026-6653](https://security-tracker.debian.org/tracker/CVE-2026-6653) in the runtime system libxml2. ImageMagick links this library. The image uploader invokes MiniMagick for metadata and validates PNG and BMP. The validation alone does not establish that other decoders cannot run during metadata extraction. Keep this finding open. Evaluate a runtime image policy that restricts decoders to the formats required for uploads and rendering, then validate actual upload, conversion and preview workflows. A mitigation does not remove the vulnerable package.
+
+## ARM64 candidate handoff
+
+A candidate is a review artifact. Its existence does not authorize deployment. The image job can finish before application and lockfile tests. Check the full workflow result and manual review for the exact source revision. Pull request runs can build a temporary merge commit. Only a reviewed release branch revision can be considered for promotion.
+
+CI records the Linux ARM64 configuration ID, version, checked-out Git SHA and SHA-256 of the uncompressed image archive. The Trivy report must match that configuration ID. CI checks the bytes again after scanning. A complete scan with policy blockers keeps a red job and a blocked candidate for review. A scanner error, missing inventory or identity mismatch prevents retention. The scanned label still requires manual review of unrated findings. Treat the contents as public and keep private configuration out of the build.
+
+Download the artifact for the exact workflow run and attempt within three days. Use the archive checksum from the trusted build step and the revision from the run, independently of the downloaded identity file. Use a reviewed copy of the verifier. The ZIP checksum and registry manifest digest are different values.
+
+```sh
+python3 .github/ci/artifact.py verify ./candidate "$REVISION" 0.90.0 "$ARCHIVE_SHA256"
+```
+
+Stop on any mismatch. Never replace an expired archive with a rebuild under the old approval. A checksum verifies byte identity and does not establish who produced an image.

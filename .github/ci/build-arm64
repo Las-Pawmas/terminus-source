@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 test "$(uname -m)" = aarch64
+test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+out="$RUNNER_TEMP/candidate"
+mkdir "$out"
 dir=$(mktemp -d)
 curl -fsSL --retry 3 https://github.com/moby/buildkit/releases/download/v0.35.2/buildkit-v0.35.2.linux-arm64.tar.gz -o "$dir/buildkit.tgz"
 echo "57def7822b3159b49843bcce41adde80f5622d0f28352acd5779a082b6ab9eb1  $dir/buildkit.tgz" | sha256sum -c -
@@ -16,6 +19,10 @@ for i in {1..30}; do
 done
 # Produce an archive for the scanner. No registry login or push.
 ctl build --frontend dockerfile.v0 --local context=. --local dockerfile=. \
-  --opt platform=linux/arm64 --output "type=docker,name=terminus:ci-$GITHUB_SHA,dest=$RUNNER_TEMP/terminus.tar"
-sudo chown "$(id -u):$(id -g)" "$RUNNER_TEMP/terminus.tar"
-sha256sum "$RUNNER_TEMP/terminus.tar"
+  --opt platform=linux/arm64 --opt "build-arg:SOURCE_REVISION=$GITHUB_SHA" \
+  --opt "build-arg:TERMINUS_VERSION=$TERMINUS_VERSION" \
+  --output "type=docker,name=terminus:$TERMINUS_VERSION-lp.$GITHUB_SHA,dest=$out/terminus.tar"
+sudo chown "$(id -u):$(id -g)" "$out/terminus.tar"
+digest=$(python3 .github/ci/artifact.py record "$out" "$GITHUB_SHA" "$TERMINUS_VERSION")
+echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+cat "$out/identity.json"

@@ -201,6 +201,18 @@ Planning only, 2026-12-30. The owner extended the existing private XML risk acce
 - GitHub listed only ci.yml as active during review. Both remote main and las-pawmas still contained the inherited publisher targeting ghcr.io/usetrmnl/terminus. This branch change does not protect other refs. Avoid main pushes and tagging old revisions. Before updating main, review a separate removal on that branch and verify the workflow state. Verify las-pawmas after an approved merge.
 - Four policy tests, shell syntax checks, actionlint and whitespace checks passed. Step 22B remains pending. Preserve the exact scanned archive and validate its identity across jobs before adding a separately authorized publisher.
 
+### Step 22B — ARM64 candidate validation
+
+- Local workflow changes use the checked-out Git revision, base version 0.90.0 and Linux ARM64 labels. Removed the live upstream history fetch. CI records the archive SHA-256 and configuration ID, checks the Trivy report identity and verifies the bytes again before retaining a review artifact for three days. Blocked scans stay red. No registry publisher or deployment.
+- Local development VM built a test-only ARM64 image with a synthetic all-ones revision. The nerdctl archive matched its checksum before and after scanning. Trivy matched the configuration ID and reported 1270 findings including the unaccepted libxml2 blocker. A different image report failed verification. Eight offline tests, actionlint and shell syntax checks passed. Hosted BuildKit export and Actions artifact retention remain unverified.
+- Hanami read the correct embedded settings but invoked Git twice without repository metadata. Its commit helper still targets upstream. Resolve this before publishing the workflow. No exception applies to this test build.
+
+### Step 22B — Standalone repository identity
+
+- The owner requested independence from the original repository. Removed the local upstream remote after preserving its two tips in local archive refs. Only Las Pawmas origin remains. Existing history, licensing, creator credits and unrelated device firmware integrations remain intact. Earlier fork and remote entries record historical state.
+- Replaced shell Git lookups with embedded version and revision settings. The footer links full revisions to Las Pawmas and local builds to the repository. Updated source, documentation, feed and setup references. Screen tests use the checked-in fixture. Optional Compose uses a local build. Avoid the legacy scripts on other branches until those branches have been reviewed and updated.
+- Rebuilt the ARM64 test image with a synthetic revision. Hanami loaded version 0.90.0 and the expected revision without Git errors or a .git directory. Targeted RSpec passed 127 examples and telemetry passed 107 route/form cases. Verified archive checksum and scan identity. The cached rescan retained 1270 findings with one blocker. This build has no XML exception. Hosted workflow, Compose runtime and actual release remain unverified.
+
 ### Working Method
 
 - Follow AGENTS.md.

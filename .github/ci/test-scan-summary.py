@@ -1,6 +1,11 @@
 """Exercise the scanner reporting policy without network access."""
 from datetime import date
+import json
+import os
 import runpy
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -50,6 +55,26 @@ class ScanSummaryTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 summarize(report)
 
+
+    def test_scan_matches_candidate_before_retention(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            identity, report, output = (root / name for name in ("identity", "report", "output"))
+            identity.write_text(json.dumps({"image_id": "built"}))
+            env = dict(os.environ, CANDIDATE_IDENTITY=str(identity), GITHUB_OUTPUT=str(output))
+            env.pop("GITHUB_STEP_SUMMARY", None)
+            for image, expected in (("other", ""), ("built", "review=scanned"),
+                                    ("built", "review=blocked")):
+                targets = [dict(t) for t in TARGETS["container_image"]]
+                if expected == "review=blocked":
+                    targets[0]["Vulnerabilities"] = [dict(Severity="CRITICAL", VulnerabilityID="test")]
+                report.write_text(json.dumps(dict(SchemaVersion=2, ArtifactType="container_image",
+                                                  Metadata={"ImageID": image}, Results=targets)))
+                output.write_text("")
+                result = subprocess.run([sys.executable, Path(__file__).with_name("scan-summary.py"), report],
+                                        env=env, capture_output=True)
+                self.assertEqual(result.returncode == 0, expected == "review=scanned")
+                self.assertEqual(output.read_text().strip(), expected)
 
     def test_private_candidate_exception(self):
         metadata = dict(ImageID="sha256:4eea3c6503832cfd71e95dd2579c299e28caf418f4fe8d7fa5c472bd9356b817",

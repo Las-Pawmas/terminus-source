@@ -90,7 +90,16 @@ def summarize(report, today=None):
 
 if __name__ == "__main__":
     with open(sys.argv[1], encoding="utf-8") as source:
-        summary, blocked = summarize(json.load(source))
+        report = json.load(source)
+    summary, blocked = summarize(report)
+    if os.environ.get("CANDIDATE_IDENTITY"):
+        with open(os.environ["CANDIDATE_IDENTITY"], encoding="utf-8") as source:
+            expected = json.load(source)["image_id"]
+        if report["ArtifactType"] != "container_image" or report["Metadata"]["ImageID"] != expected:
+            raise ValueError("Trivy scanned a different image")
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                print("review=blocked" if blocked else "review=scanned", file=output)
     print(summary)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:

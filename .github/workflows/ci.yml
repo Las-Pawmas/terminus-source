@@ -10,8 +10,7 @@ on:
 permissions:
   contents: read
 
-# This replaces the inherited image publisher. Keep PR builds local to the
-# runner. Any future registry write belongs in a separately approved job.
+# Candidate archives stay in Actions. Registry writes require separate approval.
 
 concurrency:
   group: terminus-ci-${{ github.ref }}
@@ -74,12 +73,41 @@ jobs:
   image:
     name: ARM64 build and image vulnerability scan
     runs-on: ubuntu-24.04-arm
+    env:
+      TERMINUS_VERSION: "0.90.0"
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test archive verification
+        run: python3 -B .github/ci/test-artifact.py
       - name: Build Linux ARM64 image with standalone BuildKit
+        id: build
         run: bash .github/ci/build-arm64
       - name: Scan the exact image archive
-        run: bash .github/ci/scan image --input "$RUNNER_TEMP/terminus.tar"
+        id: scan
+        env:
+          CANDIDATE_IDENTITY: ${{ runner.temp }}/candidate/identity.json
+        run: bash .github/ci/scan image --input "$RUNNER_TEMP/candidate/terminus.tar"
+      # A completed scan with blockers stays red. Retain those exact bytes for
+      # review so a later decision never applies to a different rebuild.
+      - name: Verify archive after scanning
+        id: verify
+        if: ${{ !cancelled() && steps.scan.outputs.review != '' }}
+        env:
+          EXPECTED: ${{ steps.build.outputs.sha256 }}
+        run: |
+          python3 .github/ci/artifact.py verify "$RUNNER_TEMP/candidate" "$GITHUB_SHA" "$TERMINUS_VERSION" "$EXPECTED"
+          echo "Archive SHA-256 for $GITHUB_SHA is $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain candidate for review only
+        if: ${{ !cancelled() && steps.verify.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: terminus-${{ env.TERMINUS_VERSION }}-lp.${{ github.sha }}-arm64-${{ steps.scan.outputs.review }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/candidate/terminus.tar
+            ${{ runner.temp }}/candidate/identity.json
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 1

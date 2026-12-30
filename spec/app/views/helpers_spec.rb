@@ -84,46 +84,21 @@ RSpec.describe Terminus::Views::Helpers do
     end
   end
 
-  describe ".git_sha_link" do
-    let(:kernel) { class_double Kernel }
+  describe ".git_link" do
+    it "links an embedded revision to the Las Pawmas commit" do
+      revision = "abcdef0123456789" * 2 + "abcdef01"
+      allow(Hanami.app[:settings]).to receive(:git_latest_sha).and_return(revision)
 
-    it "answers version link when latest and tag SHAs match" do
-      latest_sha = Hanami.app[:settings].git_latest_sha
-
-      allow(kernel).to receive(:`).with("git rev-parse --quiet --short 1.2.3^{}")
-                                  .and_return(latest_sha)
-
-      expect(helper.git_link(kernel:)).to eq(
-        %(<a class="link" href="https://alchemists.io/projects/terminus/versions/1.2.3/">) \
-        "Version 1.2.3</a>"
+      expect(helper.git_link).to eq(
+        %(<a class="link" href="https://github.com/Las-Pawmas/terminus-source/commit/#{revision}">) \
+        "Version 1.2.3 (abcdef012345)</a>"
       )
     end
 
-    it "answers latest link when latest and tag SHAs don't match" do
-      allow(kernel).to receive(:`).with("git rev-parse --quiet --short 1.2.3^{}")
-                                  .and_return("different")
-
-      expect(helper.git_link(kernel:)).to eq(
-        %(<a class="link" href="https://github.com/usetrmnl/terminus/commit/abcdefghijkl">) \
-        "Latest (ahead of 1.2.3)</a>"
-      )
-    end
-  end
-
-  describe ".git_latest_link" do
-    it "answers version link when latest and tag SHAs match" do
-      expect(helper.git_latest_link).to eq(
-        %(<a class="link" href="https://github.com/usetrmnl/terminus/commit/abcdefghijkl">) \
-        "Latest (ahead of 1.2.3)</a>"
-      )
-    end
-  end
-
-  describe ".git_version_link" do
-    it "answers version link when latest and tag SHAs match" do
-      expect(helper.git_version_link).to eq(
-        %(<a class="link" href="https://alchemists.io/projects/terminus/versions/1.2.3/">) \
-        "Version 1.2.3</a>"
+    it "links local builds to the repository without inventing a commit" do
+      expect(helper.git_link).to eq(
+        %(<a class="link" href="https://github.com/Las-Pawmas/terminus-source">) \
+        "Version 1.2.3 (local)</a>"
       )
     end
   end

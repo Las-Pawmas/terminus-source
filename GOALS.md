@@ -24,17 +24,17 @@ The Las Pawmas GitHub organization contains:
 
 - cloud-foundation: Terraform-managed AWS infrastructure.
 - terminus: Kubernetes deployment manifests.
-- terminus-source: Fork of the upstream Terminus application source code.
+- terminus-source: Standalone Las Pawmas Terminus application source.
 - observability: Shared configuration for the local OpenTelemetry gateway, Tempo trace storage, Prometheus metrics, Loki operation logs, Kubernetes infrastructure monitoring, Grafana OSS and provisioned dashboards. External export requires separate approval.
 
 ### Development Architecture
 
-- Run development on the owner's Mac in a dedicated Linux ARM64 Lima VM with k3s and containerd. Use BuildKit with the upstream Dockerfile without Docker Engine or Compose.
+- Run development on the owner's Mac in a dedicated Linux ARM64 Lima VM with k3s and containerd. Use BuildKit with the repository Dockerfile without Docker Engine or Compose.
 - Keep local storage, credentials and cluster access independent of AWS production. Use synthetic data during baseline validation.
 
 ### Primary Objectives
 
-1. Establish a maintainable fork of Terminus while preserving the ability to incorporate upstream releases.
+1. Maintain an independent Las Pawmas repository with no automatic upstream synchronization or publication.
 2. Build reproducible, immutable application container images from source.
 3. Implement continuous integration using GitHub Actions.
 4. Incorporate automated testing, dependency scanning and container vulnerability scanning.

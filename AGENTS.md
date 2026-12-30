@@ -1,9 +1,8 @@
 # Las Pawmas Engineering Standards
 
 ## Repository governance
-- This repository is a fork of usetrmnl/terminus.
-- origin is our Las Pawmas fork. upstream is the original project.
-- Keep main aligned with upstream.
+- This is the standalone Las Pawmas repository. Keep origin pointed at Las-Pawmas/terminus-source.
+- Do not configure automatic synchronization or publication to the original project.
 - las-pawmas is our customized release branch.
 - Use feature/* branches for development.
 - Never push, submit pull requests, open issues, or publish contributions to upstream without explicit owner approval and advance warning.
