@@ -47,6 +47,7 @@ gem "opentelemetry-logs-sdk", "0.8.1", require: false
 gem "opentelemetry-sdk", "1.14.0", require: false
 gem "pg", "~> 1.6", force_ruby_platform: true
 gem "pipeable", "~> 2.0"
+gem "psych", "5.5.5"
 gem "puma", "~> 8.0"
 gem "rack-attack", "~> 6.7"
 gem "redcarpet", "~> 3.6"
@@ -73,7 +74,7 @@ group :quality do
   gem "git-lint", "~> 11.0"
   gem "reek", "~> 6.5", require: false
   gem "rubocop-sequel", "~> 0.3"
-  gem "simplecov", "~> 1.0", require: false
+  gem "simplecov", "1.3.3", require: false
 end
 
 group :development, :test do
