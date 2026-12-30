@@ -6,7 +6,7 @@ Do not mark work complete without validation.
 
 ### Phase 01 — Source Control
 
-Status: In progress.
+Status: Complete (static source assessment).
 
 Completed:
 - Forked usetrmnl/terminus into the Las Pawmas organization as terminus-source.
@@ -22,40 +22,43 @@ Completed:
 - Created GOALS.md and PLANS.md.
 - Codex reviewed all three documents and updated AGENTS.md with session, mentoring and approval requirements.
 - The owner approved committing and pushing AGENTS.md, GOALS.md and PLANS.md to origin/las-pawmas.
+- Verified documentation commit beb200fe on origin/las-pawmas and reviewed the application source against 0.90.0.
 
 Decision and validation:
 - Use Codex as the primary engineering workspace. Keep approved architecture in GOALS.md and track proposals and progress here.
 - At documentation review, local las-pawmas, tag 0.90.0 and the local origin/las-pawmas reference all pointed to 2d39da92. All three documents were untracked.
 
-Remaining:
-- Verify the documentation commit on origin/las-pawmas before starting the assessment.
-- Perform a read-only source code architecture assessment.
+Source assessment and validation:
+- Only project documentation differed from 0.90.0. Reviewed source and specs without running the application or tests.
+- Ruby 4.0.10 and Hanami 3.1 boot via config.ru for Puma and config/sidekiq.rb for workers. config/routes.rb maps requests to app/actions. Business logic lives in app/aspects, with ROM/Sequel repositories over PostgreSQL. Sidekiq and Rack::Attack use Redis clients with Valkey.
+- GET /api/display selects a screen and returns an image URL. A fallback can look like HTTP success. Sidekiq jobs in app/jobs can generate screens independently through polling, templating, Chromium capture, conversion and storage.
+- spec/app/aspects/extensions/exchanges/refresher_spec.rb confirms prior data can survive fetch failures. refreshed_at records an attempt, so track successful source updates separately. Confirm the expected polling cadence with the owner.
+- Cogger supports JSON logs. No existing OpenTelemetry SDK found. Proposed for Phase 06, pending compatibility tests: trace Rack, Sidekiq, PG, Redis clients and HTTP.rb, then measure source freshness, render outcomes and display selection. Filter sensitive fields before export.
+- Rake defaults to quality checks and RSpec. The multi-stage Dockerfile defaults to Puma. The Docker workflow targets ghcr.io/usetrmnl/terminus on main pushes and tags. Review the destination before any release trigger.
 
-Source code assessment should identify:
-- Application directory structure.
-- Ruby version, frameworks and dependencies.
-- Application initialization and entry points.
-- HTTP request lifecycle.
-- Database and cache interactions.
-- Background processing.
-- Existing logging, metrics and tracing.
-- Build, test and container packaging processes.
-- Existing GitHub Actions workflows.
-- Potential OpenTelemetry instrumentation points and compatibility limitations.
+Owner confirmation: A custom extension polls the Home Assistant REST API directly. The owner approved the instrumentation direction in GOALS.md. Poll cadence and source timestamps remain to be confirmed.
 
 ### Phase 02 — Baseline Build
 
-Status: Not started.
+Status: Owner accepted the uninstrumented local environment as ready for instrumentation.
 
-- Review upstream build instructions and existing container definitions.
-- Identify required development tools and dependencies.
-- Confirm target CPU architecture and container platform compatibility.
-- Build an unmodified Terminus 0.90.0 container locally.
-- Execute available tests.
-- Validate application startup and basic functionality.
-- Document the reproducible build process.
+- Reviewed doc/docker.adoc, Dockerfile, compose.yml, entrypoint, manifests and lockfiles. No build, installation or runtime test performed.
+- Local macOS is arm64. Platform Terraform declares T4g control plane and worker instances. Target linux/arm64. Live node count and architecture remain unverified. Reconcile the declared worker with the single-node description before capacity planning.
+- Owner selected local k3s on macOS. Homebrew installed Lima 2.3.2. The Mac has 8 CPUs and 16 GiB RAM. Allocate 4 CPUs, 6 GiB RAM and a 50 GiB sparse disk to terminus-dev.
+- Use a clean source snapshot of tag 0.90.0 (2d39da92), without OTel or private configuration. Build with BuildKit and import locally into k3s.
+- Record source SHA separately from the image ID and reported version. The Dockerfile clones upstream Git metadata, which config/settings.rb reads. Node 24 in Docker differs from .node-version (26.15.1). Base tags and OS packages can change.
+- Test using the development target with specs mounted separately because .dockerignore excludes spec. Validate the final image with isolated PostgreSQL and Valkey, synthetic data and no production credentials. Verify asset compilation and migrations explicitly.
+- Record image size, startup time, CPU, memory, display latency and render duration under a repeatable workload for comparison in Phase 06.
 
-Do not introduce application instrumentation during this phase.
+Local baseline validated 2026-12-30:
+- Lima terminus-dev runs Ubuntu 26.10 ARM64 without host directory mounts. k3s v1.37.4+k3s1 uses containerd 2.3.8-k3s1. No Traefik or ServiceLB. Node label las-pawmas.io/terminus-active=true.
+- Streamed git archive 0.90.0 into ~/baseline inside the VM. Built localhost/terminus:0.90.0-2d39da92 with nerdctl 2.4.5 and BuildKit 0.35.2. Imported via nerdctl save and sudo k3s ctr images import. Manifest sha256:eb30b67da33285ea274b21905954abf100cf026802d21e8df30f3fddca8dd690, 649 MB content and 2.44 GB builder disk usage.
+- Rendered ../terminus/charts/terminus with helm template, release and namespace terminus, config.apiUri=http://localhost:2300, local image and pull policy Never. Applied ~/terminus-local.yaml inside the VM after server dry run. Local terminus-secrets and 5 GiB terminus-data claim are independent of production.
+- PostgreSQL, Valkey, web and worker ready with zero restarts. Initial startup probes recovered. HTTP 200 on /up, /login and a compiled asset. The terminus-local systemd service forwards port 2300 on loopback. Stop or resume with limactl stop terminus-dev or limactl start terminus-dev.
+
+- Owner confirmed Lens connectivity and first local account registration.
+
+Home Assistant integration testing and a demo dashboard are out of scope. Automated tests, independent migration checks, performance measurements and full build documentation remain deferred. Retain the uninstrumented image for comparison.
 
 ### Phase 03 — Continuous Integration
 
@@ -84,10 +87,9 @@ Status: Not started.
 
 ### Phase 05 — Observability Foundation
 
-Status: Not started.
+Status: Local trace gateway operational. External export and infrastructure telemetry remain pending.
 
-- Evaluate OpenTelemetry Collector deployment architecture.
-- Establish shared observability configuration.
+- Steps 8A–8C completed. Created private Las-Pawmas/observability with local README and environments/development/values.yaml checkpointed at 299c4cc. Installed gateway chart 0.185.0 with digest-pinned otelcol-k8s 0.167.0 in local observability. Web reached port 4318. Database pod reached its own service but was blocked from the gateway. Gateway egress denied by policy. Early usage sample was 1m CPU and 21 MiB RAM.
 - Create a Grafana Cloud Free account with owner approval.
 - Configure secure OTLP export.
 - Collect Kubernetes, container and host telemetry.
@@ -97,7 +99,29 @@ Status: Not started.
 
 ### Phase 06 — Application Instrumentation
 
-Status: Not started.
+Status: In progress locally on feature/otel-instrumentation. CI and the shared Collector remain pending.
+
+- Reviewed published gem requirements and pinned opentelemetry-sdk 1.14.0 and opentelemetry-instrumentation-rack 0.32.0. Ruby syntax check passed.
+- Step 3B resolved nine new gems in a disposable Linux ARM64 container with Ruby 4.0.10 and Bundler 4.1.3. Gemfile.lock gained 37 lines with no deletions or existing version changes. No instrumentation activated.
+- Step 3C passed in a disposable baseline container. The app user could not write to the image's gem cache, so Bundler used a temporary writable copy. All nine OTel gems installed with the lockfile frozen. bundle check passed for the runtime groups, both pinned libraries loaded and the lockfile was byte-identical. No application boot or trace export tested.
+- Step 4 passed in a disposable ARM64 container. Ruby 4.0.10 and SDK 1.14.0 emitted one internal root span, terminus.instrumentation.test, to the console. The 250 ms sleep measured 251.014 ms. Verified service terminus-dev, scope las-pawmas.terminus and test.environment=development. Terminus and k3s were unchanged.
+- Step 5 passed in a disposable container. Rack 3.2.9 with OTel Rack 0.32.0 emitted one SERVER span named GET for each of two mock requests to /up. Both returned 200. No http.route appeared. Synthetic query and user-agent values appeared despite empty header allowlists. Authorization, cookie, custom header and response body markers were absent.
+- Step 6 passed in a disposable container with SDK 1.14.0. A custom exporter wrapper filtered copies of three synthetic Rack spans before in-memory export. Method, status, scheme and IDs survived. Only the explicitly approved test route template survived. Raw paths, query, user agent and unexpected fields were absent from exported spans.
+- This tested export filtering only. Rack still captured raw data in memory. The test supplied route values manually. Review span names, exceptions, events, resources and independent logs before external export.
+- Step 7B added opt-in Rack tracing in config.ru and config/initializers/opentelemetry.rb. Disposable Ruby 4.0.10 syntax and mock request tests passed with instrumentation disabled and enabled. The synchronous diagnostic exporter writes selected fields to stdout only.
+- Step 7C built localhost/terminus:0.90.0-otel7-d5d64f27b9a0 from 0.90.0 plus Gemfile, Gemfile.lock, config.ru and the initializer. Imported manifest sha256:0a90dbd9deb44eb41494ca04cb9cf3bc7f1bfbe34045603b24b84abd5bccbe59 into local k3s only.
+- Step 7D patched only the web container of terminus-web in local context terminus-dev, namespace terminus. Set TERMINUS_OTEL_ENABLED=true, OTEL_SERVICE_NAME=terminus-web and OTEL_{TRACES,METRICS,LOGS}_EXPORTER=none. The Recreate rollout restarted the worker on the baseline image. The VM port forward briefly disconnected and recovered. All containers ready.
+- All four live requests returned 200. Only GET /up with X-Terminus-Trace: 1 and no query emitted an otel.span record (trace db47ff1344a4f1cf4f1084a1b1680ccf, 2.23 ms). Unmarked /up, marked /login and marked /up with a query produced none. Verified via Kubernetes web logs. No Collector or backend involved.
+- Local deployment patch only. Reapplying the original VM manifest restores the baseline. To disable tracing alone, set TERMINUS_OTEL_ENABLED=false on web and roll out. Owner verified Step 7 in Lens.
+- Steps 8D–8F completed. Added opentelemetry-exporter-otlp 0.37.1 and tested disabled, console and batched OTLP modes in isolation. Synthetic markers were absent from the protobuf payload.
+- Local web patch uses localhost/terminus:0.90.0-otel8-fa0cfc04451a (manifest sha256:d5b2b5a04d6c2b02891fc2c0b49fee4ecfff9e8501143ee4586a4721040ff562), Step 7 settings plus TERMINUS_OTEL_OTLP_ENABLED=true and OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://otel-collector.observability.svc.cluster.local:4318/v1/traces. Explicit batch processing bypasses automatic exporter selection. Turn off the OTLP flag to return to console only.
+- Web and Collector logs matched trace 4619669416e573df375d8aa87090f7fc and span 8ef42d912458ed89. Negative controls stayed silent. Restored basic verbosity in Helm revision 3 and verified one span in the summary.
+- Step 9 added PG instrumentation 0.37.2 with statement capture omitted. The local web patch enables TERMINUS_OTEL_APP_TRACING=true on localhost/terminus:0.90.0-otel9-2e2a8615b7d6 (manifest sha256:3f6346fa534a79e804b1c164c2a58654c9f1e003593e47a7d00f1b4931f6f94a). Set this flag to false and roll out for Step 8 tracing behavior. The worker remains on the baseline.
+- Automatic GET coverage includes /api/display and the device, screen and playlist collections and numeric detail routes under both the UI and API. Paths are matched against a fixed allowlist before Hanami routing. Queries, login and ordinary health probes stay excluded. The marked /up test remains available.
+- Validation passed with bundle exec ruby spec/telemetry_smoke.rb in the isolated image. Live local /devices/987654 redirected to login and emitted /devices/:id. The synthetic missing device returned the expected 404. Web and gateway trace 275aa3bf715adde394dc5ec68c89a325 contained GET /api/display (5.385 ms) and its PostgreSQL SELECT child (0.525 ms). No test marker or SQL text appeared in the inspected telemetry. Restored gateway summary logging in revision 5.
+- Authenticated page rendering and valid device delivery remain untested. Next, select a Grafana backend for trace visualization before expanding instrumentation to Valkey. The current Collector only emits debug output and denies egress.
+
+Before each instrumentation step, show the proposed commands or diff, explain the syntax, purpose, trade-offs and validation, then wait for explicit owner approval. After execution, review the evidence together before proposing the next step.
 
 - Evaluate Ruby OpenTelemetry SDK and instrumentation compatibility.
 - Identify compatible dependency versions.

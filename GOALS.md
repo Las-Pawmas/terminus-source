@@ -25,7 +25,12 @@ The Las Pawmas GitHub organization contains:
 - cloud-foundation: Terraform-managed AWS infrastructure.
 - terminus: Kubernetes deployment manifests.
 - terminus-source: Fork of the upstream Terminus application source code.
-- observability: Proposed future repository for shared observability platform configuration.
+- observability: Shared observability platform configuration, starting with the local Helm-managed otelcol-k8s gateway for filtered OTLP/HTTP traces.
+
+### Development Architecture
+
+- Run development on the owner's Mac in a dedicated Linux ARM64 Lima VM with k3s and containerd. Use BuildKit with the upstream Dockerfile without Docker Engine or Compose.
+- Keep local storage, credentials and cluster access independent of AWS production. Use synthetic data during baseline validation.
 
 ### Primary Objectives
 
@@ -46,7 +51,9 @@ The Las Pawmas GitHub organization contains:
 - Understand the Terminus application architecture and request lifecycle.
 - Instrument inbound HTTP requests.
 - Observe PostgreSQL and Valkey interactions where supported.
-- Observe outbound HTTP requests, including Home Assistant integrations where applicable.
+- Observe the custom extension's direct Home Assistant REST polls. Keep its long-lived token, authorization headers and response bodies out of telemetry.
+- Distinguish successful retrieval, source measurement freshness where available, stale data reuse, screen generation and display check-ins.
+- Establish an uninstrumented baseline before adding OpenTelemetry. Start with automatic tracing, correlate structured logs, and add application metrics and spans for outcomes that automatic instrumentation misses.
 - Understand background processing and screen rendering performance.
 - Collect infrastructure and Kubernetes telemetry.
 - Correlate logs, metrics and traces where supported.
