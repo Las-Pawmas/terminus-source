@@ -25,7 +25,7 @@ The Las Pawmas GitHub organization contains:
 - cloud-foundation: Terraform-managed AWS infrastructure.
 - terminus: Kubernetes deployment manifests.
 - terminus-source: Fork of the upstream Terminus application source code.
-- observability: Shared observability platform configuration, starting with the local Helm-managed otelcol-k8s gateway for filtered OTLP/HTTP traces.
+- observability: Shared configuration for the local OpenTelemetry gateway, Tempo trace storage and Grafana OSS. External export requires separate approval.
 
 ### Development Architecture
 
@@ -42,7 +42,7 @@ The Las Pawmas GitHub organization contains:
 6. Establish isolated development and production application environments.
 7. Instrument Terminus using vendor-neutral OpenTelemetry.
 8. Collect application and infrastructure logs, metrics and distributed traces.
-9. Export telemetry initially to Grafana Cloud Free using the upstream OpenTelemetry Collector.
+9. Use the upstream OpenTelemetry Collector with local Tempo and Grafana OSS for development. Evaluate Grafana Cloud Free later for production.
 10. Implement continuous delivery and controlled artifact promotion.
 11. Explore GitOps as a future evolution of the delivery platform.
 
