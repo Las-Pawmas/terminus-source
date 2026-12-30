@@ -232,6 +232,19 @@ Planning only, 2026-12-30. The owner extended the existing private XML risk acce
 - Implemented locally on the feature branch. The publish job depends on application, dependency and image checks in the same Las Pawmas release push. It uses ghcr-release approval, the artifact ID and build checksum, fresh scans, restricted job permissions and a temporary login. It verifies package visibility, current branch revision, tag availability, pushed digest, configuration ID and remote layer integrity. No latest tag, rebuild or deployment.
 - Actionlint passed. Four archive tests, five policy tests and six simulated publishing tests passed. Checksum-verified crane 0.22.1 validated the local synthetic ARM64 archive offline. No registry write was tested. The previous hosted run 52860469177 was queued when checked. A real release still needs successful hosted checks, review of the exact candidate, local k3s validation and explicit approval. Verify first-package creation permissions and digest pull before AWS use.
 
+### Step 22E — Hosted CI review and local checks
+
+- GitHub run 52862535811 for draft PR 1 at 91891647 remained queued with no assigned runners or artifacts during the reported Actions delay. No hosted test result yet.
+- Built a local ARM64 archive from 91891647 using BuildKit. Archive SHA-256 f24063bcae48dc9162236ce065c4207616105443a8b00c05360480c45571d0bf matched after scanning. Image ID sha256:ae598b7a436cebbd8f85f7715be0f131a72bfe81319968aa7a2ebee70dc0e669 has no exception. The source scan had three medium findings. The image had 1270 findings including 229 unrated and one blocker, CVE-2026-6653 in libxml2 with no listed fix. This local feature image cannot be promoted.
+- The local CI lint command found three issues in the smoke test. Parenthesized the Rack call and asserted that both synthetic client spans record. Lint then passed, as did the 107 telemetry cases, 127 targeted RSpec examples and 15 offline CI tests. Full hosted validation remains outstanding.
+- A policy edit in a new commit changes the embedded revision and therefore the next image ID. An exception for a previous image cannot unblock a new build. Prefer a patched base or design a separately approved way to re-evaluate the retained archive without rebuilding. Do not broaden the existing exceptions.
+
+### Step 22F — Independent review of retained images
+
+- Split the ARM64 build and vulnerability scan into separate jobs. The build retains an unreviewed archive for three days. Rerun only the failed scan and its dependents to reuse the artifact ID and original checksum. The protected publisher still requires all checks and separate release approval.
+- Added an owner-authored GitHub commit comment decision for the specific unpatched Debian libxml2 risk. Match the owner account ID, commit, tested revision, ARM64 image ID, archive checksum, exact package and UTC expiry. Check again after release approval. See .github/ci/SECURITY.md for the public comment and revocation procedure. No new acceptance granted.
+- Actionlint and all 20 offline tests passed. Replayed the saved Step 22E report with simulated decisions. Missing, revoked and expired decisions blocked, while the exact matching test decision passed. The GitHub comment endpoint was readable. The real hosted rerun and GHCR publication remain untested. Includes the Step 22E smoke test fixes.
+
 ### Working Method
 
 - Follow AGENTS.md.

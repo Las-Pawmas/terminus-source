@@ -31,6 +31,15 @@ On 2026-12-30 the owner extended the same acceptance to private ARM64 image ID `
 
 An exception proposal must identify the exact advisory, package, affected version and image, evidence, mitigation, owner, review date and expiration. Record explicit owner approval before any policy change. A written proposal alone cannot turn a failed scan into a pass. Do not suppress an entire severity, vendor or all unpatched findings.
 
+## Recheck a retained archive
+
+The two historical local decisions above never authorize CI candidates. The automated review path covers only one unpatched, affected Debian libxml2 finding for CVE-2026-6653 at the exact version above on private Linux ARM64. Any additional blocker, listed fix or version change requires remediation or separate review.
+
+1. Inspect the failed **Scan retained ARM64 candidate** job and its run summary. Independently confirm the trusted build SHA, checksum, image ID, private access and continued lack of a fix. Review the denial-of-service risk and mitigations below. Never post credentials or private configuration.
+2. If accepting that risk, the owner (GitHub account ID 217387936) posts the single generated line as a new general comment on the linked **commit**, replacing only YYYY-MM-DD with the exclusive UTC expiry, at most 30 calendar days from creation. This is a public record. PR runs link to the head commit while binding the decision to the tested merge revision. Release runs link to their own push commit. Never copy a PR approval to a new image.
+3. Within the three-day retention window, rerun the failed scan job and its dependents in the same run. Do not rerun the successful build. The scan downloads the same artifact ID, verifies the bytes, refreshes Trivy and reads the decision from GitHub. Edited, duplicate active, deleted, expired or mismatched decisions cannot authorize the candidate. Delete the comment to revoke before the next check. If GitHub cannot supply the archive or decision, stop.
+4. Inspect the new summary and review all unrated findings. The separate ghcr-release approval remains mandatory for publishing. The publisher rechecks acceptance against a fresh scan. No decision authorizes AWS deployment.
+
 ## Current XML review
 
 [Debian tracks CVE-2026-6653](https://security-tracker.debian.org/tracker/CVE-2026-6653) in the runtime system libxml2. ImageMagick links this library. The image uploader invokes MiniMagick for metadata and validates PNG and BMP. The validation alone does not establish that other decoders cannot run during metadata extraction. Keep this finding open. Evaluate a runtime image policy that restricts decoders to the formats required for uploads and rendering, then validate actual upload, conversion and preview workflows. A mitigation does not remove the vulnerable package.
@@ -39,7 +48,7 @@ An exception proposal must identify the exact advisory, package, affected versio
 
 A candidate is a review artifact. Its existence does not authorize deployment. The image job can finish before application and lockfile tests. Check the full workflow result and manual review for the exact source revision. Pull request runs can build a temporary merge commit. Only a reviewed release branch revision can be considered for promotion.
 
-CI records the Linux ARM64 configuration ID, version, checked-out Git SHA and SHA-256 of the uncompressed image archive. The Trivy report must match that configuration ID. CI checks the bytes again after scanning. A complete scan with policy blockers keeps a red job and a blocked candidate for review. A scanner error, missing inventory or identity mismatch prevents retention. The scanned label still requires manual review of unrated findings. Treat the contents as public and keep private configuration out of the build.
+CI records the Linux ARM64 configuration ID, version, checked-out Git SHA and SHA-256 of the uncompressed image archive. The Trivy report must match that configuration ID. CI checks the bytes again after scanning. A complete scan with policy blockers keeps a red job and a blocked candidate for review. The build retains an unreviewed archive before the separate scan. A scanner error, missing inventory or identity mismatch prevents promotion. The scanned label still requires manual review of unrated findings. Treat the contents as public and keep private configuration out of the build.
 
 Download the artifact for the exact workflow run and attempt within three days. Use the archive checksum from the trusted build step and the revision from the run, independently of the downloaded identity file. Use a reviewed copy of the verifier. The ZIP checksum and registry manifest digest are different values.
 

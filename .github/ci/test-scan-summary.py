@@ -71,7 +71,7 @@ class ScanSummaryTest(unittest.TestCase):
                 report.write_text(json.dumps(dict(SchemaVersion=2, ArtifactType="container_image",
                                                   Metadata={"ImageID": image}, Results=targets)))
                 output.write_text("")
-                result = subprocess.run([sys.executable, Path(__file__).with_name("scan-summary.py"), report],
+                result = subprocess.run([sys.executable, "-B", Path(__file__).with_name("scan-summary.py"), report],
                                         env=env, capture_output=True)
                 self.assertEqual(result.returncode == 0, expected == "review=scanned")
                 self.assertEqual(output.read_text().strip(), expected)

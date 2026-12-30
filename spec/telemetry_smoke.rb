@@ -12,7 +12,7 @@ require_relative "../config/initializers/opentelemetry"
 
 pg = OpenTelemetry::Instrumentation::PG::Instrumentation.instance.tracer
 app = Rack::Builder.new do
-  use *OpenTelemetry::Instrumentation::Rack::Instrumentation.instance.middleware_args
+  use(*OpenTelemetry::Instrumentation::Rack::Instrumentation.instance.middleware_args)
   use Terminus::Telemetry::Operations
   use Rack::MethodOverride
   run lambda { |_env|
@@ -64,10 +64,10 @@ begin
     OpenTelemetry.propagation.inject(headers)
     OpenTelemetry::Instrumentation::Redis::Instrumentation.instance.tracer.in_span(
       "private-marker", kind: :client, attributes: {"db.statement" => "private-marker"}
-    ) {}
+    ) { |span| raise "Redis span not recording" unless span.recording? }
     OpenTelemetry::Instrumentation::HTTP::Instrumentation.instance.tracer.in_span(
       "private-marker", kind: :client, attributes: {"url.full" => "private-marker", "http.method" => "GET"}
-    ) {}
+    ) { |span| raise "HTTP span not recording" unless span.recording? }
   end
   parent = job.fetch("traceparent")
   OpenTelemetry::Common::Utilities.untraced { OpenTelemetry.propagation.inject(job) }
