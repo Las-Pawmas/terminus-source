@@ -222,8 +222,15 @@ Planning only, 2026-12-30. The owner extended the existing private XML risk acce
 ### Step 22C — Branch cleanup and release access
 
 - Removed only the inherited publisher from main (32263112) and las-pawmas (8c37f6ae) in an atomic push to Las Pawmas. GitHub confirmed both files removed. No tags were created or modified. Earlier revisions can still contain that workflow, so do not tag historical commits.
-- Created and verified the ghcr-release GitHub environment with a single branch policy for las-pawmas, required reviewer bhineline and self-review disabled. A job initiated by bhineline cannot be approved by that same account. Resolve the initiator and reviewer roles before publication. No repository-wide write permissions granted. The environment does not itself grant package access or protect jobs that omit it.
+- Created and verified the ghcr-release GitHub environment with a single branch policy for las-pawmas, required reviewer bhineline and self-review disabled. The owner subsequently approved self-review. No repository-wide write permissions granted. The environment does not itself grant package access or protect jobs that omit it.
 - Keep all PR jobs read-only. Reserve packages write access for a separately reviewed publishing job using the protected environment. No merge, registry publication or AWS deployment.
+
+- Verified that ghcr-release now allows self-review while retaining bhineline as the sole required reviewer and las-pawmas as the only permitted branch. Existing administrator bypass remains enabled. GitHub CLI read:packages authorization succeeded and no terminus-source package was visible. No image was published.
+
+### Step 22D — Controlled GHCR workflow
+
+- Implemented locally on the feature branch. The publish job depends on application, dependency and image checks in the same Las Pawmas release push. It uses ghcr-release approval, the artifact ID and build checksum, fresh scans, restricted job permissions and a temporary login. It verifies package visibility, current branch revision, tag availability, pushed digest, configuration ID and remote layer integrity. No latest tag, rebuild or deployment.
+- Actionlint passed. Four archive tests, five policy tests and six simulated publishing tests passed. Checksum-verified crane 0.22.1 validated the local synthetic ARM64 archive offline. No registry write was tested. The previous hosted run 52860469177 was queued when checked. A real release still needs successful hosted checks, review of the exact candidate, local k3s validation and explicit approval. Verify first-package creation permissions and digest pull before AWS use.
 
 ### Working Method
 
