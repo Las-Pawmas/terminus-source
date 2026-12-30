@@ -7,6 +7,9 @@ import sys
 import tarfile
 
 
+SOURCE = "https://github.com/Las-Pawmas/terminus-source"
+
+
 def inspect(path, revision, version):
     if not re.fullmatch(r"[0-9a-f]{40}", revision) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("Invalid Git revision or version")
@@ -16,6 +19,8 @@ def inspect(path, revision, version):
         raw = archive.extractfile(manifest["Config"]).read()
         config = json.loads(raw)
         labels = config["config"]["Labels"]
+        if labels.get("org.opencontainers.image.source") != SOURCE:
+            raise ValueError("Expected the Las Pawmas Terminus repository as image source")
         if (config["os"], config["architecture"]) != ("linux", "arm64"):
             raise ValueError("Expected linux/arm64")
         if (labels["org.opencontainers.image.revision"] != revision

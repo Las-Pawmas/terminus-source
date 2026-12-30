@@ -213,6 +213,18 @@ Planning only, 2026-12-30. The owner extended the existing private XML risk acce
 - Replaced shell Git lookups with embedded version and revision settings. The footer links full revisions to Las Pawmas and local builds to the repository. Updated source, documentation, feed and setup references. Screen tests use the checked-in fixture. Optional Compose uses a local build. Avoid the legacy scripts on other branches until those branches have been reviewed and updated.
 - Rebuilt the ARM64 test image with a synthetic revision. Hanami loaded version 0.90.0 and the expected revision without Git errors or a .git directory. Targeted RSpec passed 127 examples and telemetry passed 107 route/form cases. Verified archive checksum and scan identity. The cached rescan retained 1270 findings with one blocker. This build has no XML exception. Hosted workflow, Compose runtime and actual release remain unverified.
 
+### Step 22C — GitHub Container Registry readiness
+
+- Proposed private destination `ghcr.io/las-pawmas/terminus-source`. No registry writes or permission changes. GitHub's [billing documentation](https://docs.github.com/en/billing/concepts/product-billing/github-packages) currently lists GHCR storage and bandwidth as free. Review Actions usage and AWS networking separately.
+- Run 52859599664 for draft PR 1 had three queued jobs and zero artifacts. GitHub reported degraded Actions performance. The public repository defaults to main, workflow permissions default to read, las-pawmas is unprotected and no deployment environments were listed. Both main and las-pawmas still contain the inherited publisher. The package inventory request returned HTTP 403 for missing read:packages. Visibility, existence and package write access remain unverified.
+- Added a publication checklist and checked the OCI source label during archive recording and verification. Four artifact tests and five policy tests passed. The local synthetic ARM64 archive passed identity and checksum verification only. It remains ineligible for publication. Review the inherited workflow removal and release controls before enabling GHCR writes.
+
+### Step 22C — Branch cleanup and release access
+
+- Removed only the inherited publisher from main (32263112) and las-pawmas (8c37f6ae) in an atomic push to Las Pawmas. GitHub confirmed both files removed. No tags were created or modified. Earlier revisions can still contain that workflow, so do not tag historical commits.
+- Created and verified the ghcr-release GitHub environment with a single branch policy for las-pawmas, required reviewer bhineline and self-review disabled. A job initiated by bhineline cannot be approved by that same account. Resolve the initiator and reviewer roles before publication. No repository-wide write permissions granted. The environment does not itself grant package access or protect jobs that omit it.
+- Keep all PR jobs read-only. Reserve packages write access for a separately reviewed publishing job using the protected environment. No merge, registry publication or AWS deployment.
+
 ### Working Method
 
 - Follow AGENTS.md.

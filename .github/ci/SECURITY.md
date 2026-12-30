@@ -48,3 +48,13 @@ python3 .github/ci/artifact.py verify ./candidate "$REVISION" 0.90.0 "$ARCHIVE_S
 ```
 
 Stop on any mismatch. Never replace an expired archive with a rebuild under the old approval. A checksum verifies byte identity and does not establish who produced an image.
+
+## GHCR publication checklist
+
+Proposed destination is `ghcr.io/las-pawmas/terminus-source`. Keep the package private unless the owner approves public access. Treat Actions artifacts from the public source repository as public. A private package cannot make a previously uploaded candidate confidential.
+
+1. Confirm package ownership, visibility and the workflow repository's write access. If absent, confirm the organization permits private package creation. An authorization error leaves inventory unknown. Check the inherited publisher is retired on all release paths before tagging.
+2. Use a reviewed push run of `.github/workflows/ci.yml` on `Las-Pawmas/terminus-source` branch `las-pawmas`. Match the approved commit, run ID, attempt and artifact ID. Reject pull request builds, synthetic revisions, expired archives and missing or failed checks. If an image is blocked, retain its bytes for review only. Resolve the finding or explicitly approve an image-specific exception and revalidate those exact bytes before considering promotion.
+3. Use the handoff verification above. The source label check catches mistakes but cannot authenticate the producer. Record the local k3s validation, current scan review and explicit owner approval for this image. Use the GitHub environment `ghcr-release` for any future publishing job. It allows only the `las-pawmas` branch and requires review by `bhineline`. Self-review is disabled, so the release initiator must be different from the reviewer. The environment only applies to jobs that explicitly reference it. Keep repository token defaults read-only.
+4. Grant only the publishing job package write permission. Use the Actions job token for GHCR. Fix the destination in reviewed workflow code. Reject an existing version tag that resolves to different content. Copy the verified archive without rebuilding. Never push a floating latest tag.
+5. Record the registry manifest digest. Pull by digest and verify the ARM64 configuration ID and ordered layer identities against the candidate. Validate on local k3s. Keep cluster pull credentials read-only and outside Git. AWS deployment requires separate approval.
