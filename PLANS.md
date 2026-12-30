@@ -184,6 +184,23 @@ Status: Not started.
 - Evaluate Argo CD and GitOps when justified.
 - Validate the complete software delivery lifecycle.
 
+### Step 22 — AWS delivery plan
+
+Planning only, 2026-12-30. The owner extended the existing private XML risk acceptance to the Step 21L image identified in .github/ci/SECURITY.md through the original cutoff of 2027-01-29 00:00 UTC. Four policy tests passed, including both IDs, expiry, alternate images and available fixes. Saved reports produced zero automatic blockers for both approved IDs and 31 for the baseline. Manual review of unrated findings remains open, including the default Psych gem. Hosted run 52850862926 for 66cd0c89 remained queued. No image publication or AWS change authorized.
+
+1. Retire the inherited publisher first. The copy on main and any tag source revision can target ghcr.io/usetrmnl/terminus. Avoid main pushes and tags until that risk is resolved. Review a separate change to disable it on affected branches before release. Keep PR tests read-only. Require explicit release approval, a reviewed las-pawmas revision, pinned actions and package write permission only for publishing to the proposed ghcr.io/las-pawmas/terminus-source. Confirm package visibility, retention and costs first.
+2. Build one linux/arm64 archive from the reviewed revision. Remove the build's live upstream Git dependency or pin the required metadata to the reviewed source. Preserve the archive across jobs. Record commit, archive checksum and image configuration ID. Verify the checksum before each use. Run tests, lockfile and final image scans with current data and review unrated findings. A different image ID requires fresh review if the XML finding persists. Do not rebuild to publish.
+3. Validate that archive on Mac k3s with isolated data, web and worker health, migrations and trace, metric and log correlation. After publication approval, upload the same image under a version and commit tag. Record its registry manifest digest and verify the pulled ARM64 configuration ID and layers. Test the digest locally before AWS.
+4. In the separate terminus repository, add a shared digest reference for all application containers including init and worker. Render and check the chart before deployment. Confirm private registry pull access if needed. Recheck us-west-2 capacity, storage, route and port ownership through SSM. After explicit approval stage an isolated release with dedicated database, Valkey, storage and secrets. Use a private ClusterIP and temporary access for validation. Keep the existing instance running until cutover.
+5. Forward AWS telemetry privately over WireGuard to the Mac using bounded queues and distinct cluster and environment attributes. Verify a transaction in Tempo, correlated Loki logs, Prometheus metrics and Kubernetes health. Check egress and confirm a Mac outage does not block Terminus.
+6. Before cutover agree on data migration or a fresh start. Record original replicas, routing and storage. Obtain explicit approval before stopping old web and worker or moving the endpoint. Verify private access, device requests and telemetry. On failure stop new writers, restore original routing and replicas, verify health and reconcile any new data before retrying. Keep old storage intact.
+
+### Step 22A — Retire inherited publishing
+
+- Removed .github/workflows/docker.yml on feature/otel-instrumentation. The existing read-only CI workflow handles ARM64 builds and scans on the runner. CI can run automatically for the configured PR and branch events. It has no publishing job, registry login or package write permission. No registry publication or deployment occurred.
+- GitHub listed only ci.yml as active during review. Both remote main and las-pawmas still contained the inherited publisher targeting ghcr.io/usetrmnl/terminus. This branch change does not protect other refs. Avoid main pushes and tagging old revisions. Before updating main, review a separate removal on that branch and verify the workflow state. Verify las-pawmas after an approved merge.
+- Four policy tests, shell syntax checks, actionlint and whitespace checks passed. Step 22B remains pending. Preserve the exact scanned archive and validate its identity across jobs before adding a separately authorized publisher.
+
 ### Working Method
 
 - Follow AGENTS.md.

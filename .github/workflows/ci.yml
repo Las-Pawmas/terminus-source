@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+# This replaces the inherited image publisher. Keep PR builds local to the
+# runner. Any future registry write belongs in a separately approved job.
+
 concurrency:
   group: terminus-ci-${{ github.ref }}
   cancel-in-progress: true

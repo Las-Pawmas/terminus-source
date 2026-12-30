@@ -7,7 +7,10 @@ import os
 import sys
 
 
-CANDIDATE = "sha256:4eea3c6503832cfd71e95dd2579c299e28caf418f4fe8d7fa5c472bd9356b817"
+PRIVATE_IMAGE_IDS = (
+    "sha256:4eea3c6503832cfd71e95dd2579c299e28caf418f4fe8d7fa5c472bd9356b817",
+    "sha256:d925a729b6e5d93c6e585100fd82d6c49a9a6ed6d380ea58fc976be1110a4869",
+)
 LIBXML_VERSION = "2.12.7+dfsg+really2.9.14-2.1+deb13u3"
 
 
@@ -16,7 +19,7 @@ def accepted_xml_risk(report, target, finding, today):
     return (
         date(2026, 12, 30) <= today < date(2027, 1, 29)
         and report["ArtifactType"] == "container_image"
-        and metadata.get("ImageID") == CANDIDATE
+        and metadata.get("ImageID") in PRIVATE_IMAGE_IDS
         and metadata.get("ImageConfig", {}).get("architecture") == "arm64"
         and target.get("Class") == "os-pkgs" and target.get("Type") == "debian"
         and finding["VulnerabilityID"] == "CVE-2026-6653"

@@ -25,7 +25,9 @@ This policy assumes private access. Reassess before changing exposure. Scan all 
 
 ## Exceptions
 
-On 2026-12-30 the Las Pawmas owner accepted the XML denial-of-service risk for 30 UTC calendar days, expiring at 2027-01-29 00:00 UTC. This covers only private ARM64 use of image ID `sha256:4eea3c6503832cfd71e95dd2579c299e28caf418f4fe8d7fa5c472bd9356b817` with Debian libxml2 `2.12.7+dfsg+really2.9.14-2.1+deb13u3` affected by CVE-2026-6653 without a listed fix. Keep access private. CI checks image identity but cannot verify network access. The owner must review before promotion, any exposure change or expiry. Rescan with fresh data and patch when available. No deployment is authorized.
+On 2026-12-30 the Las Pawmas owner accepted the XML denial-of-service risk for 30 UTC calendar days, expiring at 2027-01-29 00:00 UTC. The original approval covers private ARM64 use of image ID `sha256:4eea3c6503832cfd71e95dd2579c299e28caf418f4fe8d7fa5c472bd9356b817` with Debian libxml2 `2.12.7+dfsg+really2.9.14-2.1+deb13u3` affected by CVE-2026-6653 without a listed fix. Keep access private. CI checks image identity but cannot verify network access. The owner must review before promotion, any exposure change or expiry. Rescan with fresh data and patch when available. No deployment is authorized.
+
+On 2026-12-30 the owner extended the same acceptance to private ARM64 image ID `sha256:d925a729b6e5d93c6e585100fd82d6c49a9a6ed6d380ea58fc976be1110a4869` after the dependency rebuild. The scan confirmed the same advisory, Debian package version and affected status without a listed fix. Both approvals expire at 2027-01-29 00:00 UTC. No other build inherits approval. These are image configuration IDs, distinct from registry manifest digests.
 
 An exception proposal must identify the exact advisory, package, affected version and image, evidence, mitigation, owner, review date and expiration. Record explicit owner approval before any policy change. A written proposal alone cannot turn a failed scan into a pass. Do not suppress an entire severity, vendor or all unpatched findings.
 
