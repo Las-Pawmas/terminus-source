@@ -48,12 +48,27 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-      - name: Prepare disposable test services and assets
+      - name: Prepare PostgreSQL 18 and disposable test services
         run: |
+          # The checked-in dump uses transaction_timeout, introduced in PostgreSQL 17.
           sudo apt-get update -qq
-          sudo apt-get install -y imagemagick redis-server
-          sudo systemctl start redis-server postgresql
-          sudo -u postgres createuser --createdb "$USER"
+          if ! apt-cache show postgresql-18 >/dev/null 2>&1; then
+            curl -fsSL --retry 3 https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$RUNNER_TEMP/pgdg.asc"
+            echo "0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76  $RUNNER_TEMP/pgdg.asc" | sha256sum -c -
+            sudo install -m 644 "$RUNNER_TEMP/pgdg.asc" /usr/share/keyrings/terminus-pgdg.asc
+            echo 'deb [signed-by=/usr/share/keyrings/terminus-pgdg.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/terminus-pgdg.list
+            sudo apt-get update -qq
+          fi
+          sudo apt-get install -y imagemagick redis-server postgresql-18 postgresql-client-18
+          sudo systemctl start redis-server postgresql@18-main
+          port=$(pg_lsclusters -h 18 main | awk '{print $3}')
+          test -n "$port"
+          sudo -u postgres /usr/lib/postgresql/18/bin/createuser -p "$port" --createdb "$USER"
+          /usr/lib/postgresql/18/bin/psql -p "$port" -d postgres -c 'SHOW transaction_timeout'
+          echo "PGPORT=$port" >> "$GITHUB_ENV"
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+      - name: Prepare test schema and assets
+        run: |
           mkdir -p log tmp
           npm ci
           bin/hanami db prepare

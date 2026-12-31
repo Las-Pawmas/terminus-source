@@ -245,6 +245,13 @@ Planning only, 2026-12-30. The owner extended the existing private XML risk acce
 - Added an owner-authored GitHub commit comment decision for the specific unpatched Debian libxml2 risk. Match the owner account ID, commit, tested revision, ARM64 image ID, archive checksum, exact package and UTC expiry. Check again after release approval. See .github/ci/SECURITY.md for the public comment and revocation procedure. No new acceptance granted.
 - Actionlint and all 20 offline tests passed. Replayed the saved Step 22E report with simulated decisions. Missing, revoked and expired decisions blocked, while the exact matching test decision passed. The GitHub comment endpoint was readable. The real hosted rerun and GHCR publication remain untested. Includes the Step 22E smoke test fixes.
 
+### Step 22G — PR cancellation and hosted CI failures
+
+- Six older PR runs were superseded. GitHub confirmed newer work took priority for PR #1. Keep cancellation enabled. Run 52863464208 built and retained the ARM64 archive, but scanner downloads returned 404 and schema preparation failed on transaction_timeout.
+- Corrected the Trivy asset names and selected PostgreSQL 18 in CI with a port and compatibility check. Verified both scanner checksums, loaded 27 tables on disposable PostgreSQL 18, and passed actionlint, shell syntax and 20 offline tests. Local dependency scan had three medium findings and no blockers.
+- Verified the hosted archive against the build checksum before and after transfer. Retried with disk-backed temporary space after /tmp filled. The scan found 1,270 findings across 519 advisory IDs, including one blocking libxml2 finding (CVE-2026-6653) and 229 unrated findings requiring review.
+- Pending approval to commit and push the fixes for hosted validation. Reassess the next candidate before promotion. No risk acceptance, publication or deployment.
+
 ### Working Method
 
 - Follow AGENTS.md.
