@@ -23,7 +23,15 @@ TARGETS = {
 }
 
 
+# Trivy labels a committed Git checkout as a repository.
+TARGETS["repository"] = TARGETS["filesystem"]
+
+
 class ScanSummaryTest(unittest.TestCase):
+    def test_unknown_type_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Unexpected scan type"):
+            summarize(dict(SchemaVersion=2, ArtifactType="unknown", Results=TARGETS["filesystem"]))
+
     def test_required_targets(self):
         for kind, targets in TARGETS.items():
             report = dict(SchemaVersion=2, ArtifactType=kind, Results=targets)

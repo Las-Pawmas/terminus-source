@@ -252,6 +252,13 @@ Planning only, 2026-12-30. The owner extended the existing private XML risk acce
 - Verified the hosted archive against the build checksum before and after transfer. Retried with disk-backed temporary space after /tmp filled. The scan found 1,270 findings across 519 advisory IDs, including one blocking libxml2 finding (CVE-2026-6653) and 229 unrated findings requiring review.
 - Pending approval to commit and push the fixes for hosted validation. Reassess the next candidate before promotion. No risk acceptance, publication or deployment.
 
+### Step 22H — Hosted test services and runtime debugger
+
+- Run 52996509578 on b0faf141 retained the ARM64 image. PostgreSQL 18 main failed its service assertion before RSpec. Create a dedicated 18/terminus cluster on the disposable runner and use its assigned port.
+- Reproduced Trivy's repository type in a committed checkout. Accept it alongside filesystem with both lockfiles required. Real local checkout fixture reported zero blockers. All 21 offline CI tests and actionlint passed.
+- The hosted scan blocked on two Ruby debug advisories and CVE-2026-6653. Ruby ships debug 1.11.1 outside Bundler. Remove it only in the final image stage and verify its absence. On an isolated copy of the Step 22E ARM64 image, removal passed bundle check and Hanami loading. A local filesystem rescan found one critical libxml2 finding, 165 high without reported fixes and 229 unrated. This is preliminary evidence from a different build and scanner database.
+- Pending approval to commit and push. Verify PostgreSQL startup, RSpec and the rebuilt image in CI. Review remaining findings before promotion. No waiver or deployment.
+
 ### Working Method
 
 - Follow AGENTS.md.

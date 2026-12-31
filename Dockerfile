@@ -83,6 +83,9 @@ RUN <<STEPS
 STEPS
 
 FROM base
+# Ruby ships a debugger outside the application bundle. Keep it in development only.
+RUN gem uninstall debug --all --executables --install-dir "$(ruby -e 'print Gem.default_dir')" && \
+    ruby -e 'abort "debug still installed" unless Gem::Specification.find_all_by_name("debug").empty?'
 ARG SOURCE_REVISION=local
 ARG TERMINUS_VERSION=0.90.0
 ENV GIT_TAG=${TERMINUS_VERSION} GIT_LATEST_SHA=${SOURCE_REVISION}

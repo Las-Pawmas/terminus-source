@@ -40,7 +40,7 @@ def summarize(report, today=None, identity=None):
     if report["SchemaVersion"] != 2 or not report["Results"]:
         raise ValueError("Missing scan targets or unsupported Trivy schema")
     targets = report["Results"]
-    if report["ArtifactType"] == "filesystem":
+    if report["ArtifactType"] in ("filesystem", "repository"):
         expected = {("bundler", "Gemfile.lock"), ("npm", "package-lock.json")}
         if not expected.issubset({(t.get("Type"), t.get("Target")) for t in targets}):
             raise ValueError("Trivy did not report both application lockfiles")

@@ -60,8 +60,10 @@ jobs:
             sudo apt-get update -qq
           fi
           sudo apt-get install -y imagemagick redis-server postgresql-18 postgresql-client-18
-          sudo systemctl start redis-server postgresql@18-main
-          port=$(pg_lsclusters -h 18 main | awk '{print $3}')
+          sudo systemctl start redis-server
+          # Package installation may leave only an older major version's main cluster.
+          sudo pg_createcluster 18 terminus --start
+          port=$(pg_lsclusters -h 18 terminus | awk '{print $3}')
           test -n "$port"
           sudo -u postgres /usr/lib/postgresql/18/bin/createuser -p "$port" --createdb "$USER"
           /usr/lib/postgresql/18/bin/psql -p "$port" -d postgres -c 'SHOW transaction_timeout'
