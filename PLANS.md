@@ -259,6 +259,14 @@ Planning only, 2026-12-30. The owner extended the existing private XML risk acce
 - The hosted scan blocked on two Ruby debug advisories and CVE-2026-6653. Ruby ships debug 1.11.1 outside Bundler. Remove it only in the final image stage and verify its absence. On an isolated copy of the Step 22E ARM64 image, removal passed bundle check and Hanami loading. A local filesystem rescan found one critical libxml2 finding, 165 high without reported fixes and 229 unrated. This is preliminary evidence from a different build and scanner database.
 - Pending approval to commit and push. Verify PostgreSQL startup, RSpec and the rebuilt image in CI. Review remaining findings before promotion. No waiver or deployment.
 
+### Step 22I — Image conversion compatibility and release review
+
+- Run 53011493595 on f8c175e9 passed the dependency scan and ARM64 build. All 14 RSpec failures involved image metadata. Ubuntu's ImageMagick 6 reported RGB where the tests expected RGBA. The ARM64 image uses Debian ImageMagick 7.1.1-43 Q16 without HDRI.
+- Configure CI to build the checksum-pinned upstream 7.1.1-43 release in runner temporary storage, verify Q16 and exercise PNG, JPEG and WebP. This matches the upstream version and pixel format, but Debian applies additional patches. No runtime or test assertions changed. Actionlint, shell syntax, archive checksum and 21 offline CI tests passed. Hosted compilation and RSpec remain pending.
+- Local ARM64 testing used the committed source with a matching Gemfile.lock, cached development image, isolated PostgreSQL 18 and Valkey. All 21 converter examples passed. The first full suite had four Chromium timeouts under memory pressure and seven failures with outbound networking disabled.
+- After freeing temporary memory and allowing outbound access with test services bound to loopback, the full rerun passed all 2,141 examples. Both conditions changed together, so their individual effects were not isolated.
+- Hold publication. The retained image has one critical blocker, Debian libxml2 CVE-2026-6653, 130 high findings without listed fixes and 204 unrated findings. Review image processing and XML input paths. Trivy flagged the bundled Psych 5.3.1 while the local application bundle loads 5.5.5. Confirm actual runtime exposure and complete manual review before promotion. Earlier risk decisions apply only to their named images.
+
 ### Working Method
 
 - Follow AGENTS.md.

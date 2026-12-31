@@ -59,7 +59,7 @@ jobs:
             echo 'deb [signed-by=/usr/share/keyrings/terminus-pgdg.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/terminus-pgdg.list
             sudo apt-get update -qq
           fi
-          sudo apt-get install -y imagemagick redis-server postgresql-18 postgresql-client-18
+          sudo apt-get install -y libpng-dev libjpeg-dev libwebp-dev redis-server postgresql-18 postgresql-client-18
           sudo systemctl start redis-server
           # Package installation may leave only an older major version's main cluster.
           sudo pg_createcluster 18 terminus --start
@@ -69,6 +69,28 @@ jobs:
           /usr/lib/postgresql/18/bin/psql -p "$port" -d postgres -c 'SHOW transaction_timeout'
           echo "PGPORT=$port" >> "$GITHUB_ENV"
           echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+      - name: Build ImageMagick 7 for the test runner
+        run: |
+          # Match the runtime's upstream version and Q16 non-HDRI pixel format.
+          version=7.1.1-43
+          prefix="$RUNNER_TEMP/imagemagick"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://codeload.github.com/ImageMagick/ImageMagick/tar.gz/refs/tags/$version" -o imagemagick.tar.gz
+          echo "ceb972266b23dc7c1cfce0da5a7f0c9acfb4dc81f40eb542a49476fedbc2618f  imagemagick.tar.gz" | sha256sum -c -
+          tar -xzf imagemagick.tar.gz
+          cd "ImageMagick-$version"
+          ./configure --prefix="$prefix" --with-quantum-depth=16 --disable-hdri --disable-shared --without-perl --without-magick-plus-plus
+          make -j"$(nproc)"
+          make install
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+      - name: Verify ImageMagick version and image formats
+        run: |
+          magick -version
+          magick -version | grep -F 'ImageMagick 7.1.1-43 Q16 '
+          for format in png jpeg webp; do
+            magick -size 2x2 xc:white "$RUNNER_TEMP/check.$format"
+            magick identify "$RUNNER_TEMP/check.$format"
+          done
       - name: Prepare test schema and assets
         run: |
           mkdir -p log tmp
