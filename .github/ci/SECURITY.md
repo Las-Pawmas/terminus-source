@@ -42,7 +42,11 @@ The two historical local decisions above never authorize CI candidates. The auto
 
 ## Current XML review
 
-[Debian tracks CVE-2026-6653](https://security-tracker.debian.org/tracker/CVE-2026-6653) in the runtime system libxml2. ImageMagick links this library. The image uploader invokes MiniMagick for metadata and validates PNG and BMP. The validation alone does not establish that other decoders cannot run during metadata extraction. Keep this finding open. Evaluate a runtime image policy that restricts decoders to the formats required for uploads and rendering, then validate actual upload, conversion and preview workflows. A mitigation does not remove the vulnerable package.
+[Debian tracks CVE-2026-6653](https://security-tracker.debian.org/tracker/CVE-2026-6653) in the runtime system libxml2. ImageMagick links this library. The image uploader invokes MiniMagick for metadata and validates PNG and BMP. The validation alone does not establish that other decoders cannot run during metadata extraction.
+
+The image loads `config/imagemagick/policy.xml` alongside Debian's resource limits. It disables external delegates and limits codecs to the formats and internal operations needed for uploads, metadata and rendering. The build and CI run `bash scripts/check-imagemagick` to verify supported formats and require explicit policy denials for GIF and SVG samples disguised as PNG. Run the same check inside the candidate as the application user after changing the base image or policy.
+
+Keep the XML finding open. These tests cover specific ImageMagick operations. Other library consumers and permitted codecs still need review. An image-specific exception requires the owner decision described above.
 
 ## ARM64 candidate handoff
 

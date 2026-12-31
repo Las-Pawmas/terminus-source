@@ -83,14 +83,12 @@ jobs:
           make -j"$(nproc)"
           make install
           echo "$prefix/bin" >> "$GITHUB_PATH"
+          echo "MAGICK_CONFIGURE_PATH=$GITHUB_WORKSPACE/config/imagemagick" >> "$GITHUB_ENV"
       - name: Verify ImageMagick version and image formats
         run: |
           magick -version
           magick -version | grep -F 'ImageMagick 7.1.1-43 Q16 '
-          for format in png jpeg webp; do
-            magick -size 2x2 xc:white "$RUNNER_TEMP/check.$format"
-            magick identify "$RUNNER_TEMP/check.$format"
-          done
+          bash scripts/check-imagemagick
       - name: Prepare test schema and assets
         run: |
           mkdir -p log tmp

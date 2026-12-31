@@ -45,6 +45,11 @@ RUN <<STEPS
   rm -rf /var/lib/apt/lists /var/cache/apt/archives
 STEPS
 
+# Load the application restrictions alongside Debian's resource limits.
+COPY config/imagemagick/policy.xml /etc/terminus/imagemagick/policy.xml
+ENV MAGICK_CONFIGURE_PATH=/etc/terminus/imagemagick
+RUN --mount=type=bind,source=scripts/check-imagemagick,target=/check-imagemagick bash /check-imagemagick
+
 FROM base AS build
 
 RUN <<STEPS

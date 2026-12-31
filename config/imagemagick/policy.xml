@@ -1,0 +1,9 @@
+<policymap>
+  <policy domain="delegate" rights="none" pattern="*"/>
+  <policy domain="coder" rights="none" pattern="*"/>
+  <!-- Screen rendering uses MPR palettes, XC colors and PATTERN dithering.
+       MiniMagick writes JSON to inspect metadata. -->
+  <policy domain="coder" rights="read|write" pattern="{PNG,BMP,BMP3,WEBP,JPEG,MPR}"/>
+  <policy domain="coder" rights="read" pattern="{XC,CANVAS,PATTERN}"/>
+  <policy domain="coder" rights="write" pattern="JSON"/>
+</policymap>

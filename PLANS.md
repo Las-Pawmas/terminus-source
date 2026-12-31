@@ -267,6 +267,28 @@ Planning only, 2026-12-30. The owner extended the existing private XML risk acce
 - After freeing temporary memory and allowing outbound access with test services bound to loopback, the full rerun passed all 2,141 examples. Both conditions changed together, so their individual effects were not isolated.
 - Hold publication. The retained image has one critical blocker, Debian libxml2 CVE-2026-6653, 130 high findings without listed fixes and 204 unrated findings. Review image processing and XML input paths. Trivy flagged the bundled Psych 5.3.1 while the local application bundle loads 5.5.5. Confirm actual runtime exposure and complete manual review before promotion. Earlier risk decisions apply only to their named images.
 
+### Step 22J — Review of the retained PR image
+
+- PR #1 head 69c6c48f, run 53014583071, tested merge bd3efb36886d39b95051eca735588dfcf397993c. All 2,141 tests passed. Artifact 18349898649 expires 2027-01-03 18:12:52 UTC. This PR image is ineligible for publication.
+- Verified ARM64 image ID sha256:5ca7e2921fe74a1af66dca80dbd9944c626a96ca93a5e8dddc1c585238d43ce9 and archive SHA-256 89c3f871ae4184529a710f3e2be8135038de259348b89d06c2bf5a34bcea7acd against build records. Rescanned without running the image. Trivy 0.77.0 with the 2026-12-31 07:08 UTC database reproduced one critical, 130 high (51 advisories, no listed fixes) and 204 unrated (80 advisories). The earlier cached database gave different counts.
+- [Debian](https://security-tracker.debian.org/tracker/CVE-2026-6653) lists the installed libxml2 as vulnerable. Image metadata extraction uses MiniMagick. The packaged policy restricts URL coders but does not establish XML decoder isolation. Reachability is unresolved. ImageMagick accounts for 135 unrated rows across five packages. The image contains both Psych 5.3.1 with three findings and locked 5.5.5. Verify the active versions and review remaining exposure.
+- Keep the draft open. Recommend testing an ImageMagick format allowlist against upload, rendering and preview paths before any risk decision. Confirm private access and GHCR private creation permissions separately. Package lookup returned 404. Only a las-pawmas push can produce a publishable candidate. No risk acceptance, GitHub rerun, publication or deployment.
+
+### Step 22K — Image format policy trial and registry readiness
+
+- Tested 69c6c48f in a disposable ARM64 development container with PostgreSQL 18 and Valkey. The trial used MAGICK_CONFIGURE_PATH with delegates denied and coders denied by default. Allowed PNG, BMP, BMP3, JPEG, WEBP and MPR for read/write, XC, CANVAS and PATTERN for reading, and JSON for writing metadata. No runtime change applied.
+- All 178 targeted uploader, screen, extension preview, middleware and browser examples passed. PNG, BMP3, JPEG and WebP round trips passed. ImageMagick rejected benign GIF and SVG samples renamed to PNG and denied GIF output. This narrows exposure but does not resolve libxml2 or prove every XML path is closed.
+- Of the 204 unrated rows, 174 use Debian TEMP identifiers, 27 use CVE identifiers and three are Psych advisories. Keep manual review open, including the enabled decoders and YAML imports.
+- GitHub lists bhineline as required reviewer and las-pawmas as the allowed release branch. No visible terminus-source container package. Organization private package creation remains unconfirmed. No test publication attempted.
+- Recommend adding the tested policy to the image and CI, validating a rebuilt candidate and retaining image-specific risk review. No exception, merge, publication or deployment approved.
+
+### Step 22L — ImageMagick restrictions in CI and runtime
+
+- Set MAGICK_CONFIGURE_PATH for the shared image base and CI application tests. The image uses a root-owned copy outside the application tree. Debian's resource limits remain loaded. The shared format test runs at build time and before hosted RSpec.
+- Built local ARM64 trial b92850db0c5bd4a723869c46b97c1e5aa0e8fc595e2a5a8ca9444512fc2344f0. Confirmed PNG, BMP3, JPEG and WebP round trips and explicit GIF and SVG denials as UID 1000. A control without the policy failed as expected on GIF input. The runtime bundle loaded Psych 5.5.5.
+- Actionlint, shell syntax and all 21 CI tests passed. Seven source findings with zero blockers. Trivy 0.77.0 using the Step 22J refreshed database found identical package, version, advisory and severity counts across both images. CVE-2026-6653 remains the sole blocker. The 204 unrated rows still require review.
+- The full local ARM64 development suite with the new policy passed all 2,141 examples using disposable PostgreSQL 18 and Valkey. Pending owner approval for commit and push to trigger hosted CI. No release exception, registry upload or deployment.
+
 ### Working Method
 
 - Follow AGENTS.md.

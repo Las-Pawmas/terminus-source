@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cd "$work"
+
+# Require an explicit denial. Missing codecs or malformed fixtures must not pass.
+expect_denied() {
+  local format=$1
+  shift
+  if "$@" >output 2>error; then
+    echo "Unexpectedly allowed $format" >&2
+    exit 1
+  fi
+  if ! grep -Ei "security policy.*$format" error; then
+    cat error >&2
+    exit 1
+  fi
+}
+
+for format in png bmp3 jpeg webp; do
+  magick -size 2x2 xc:white "$format:sample"
+  magick identify sample
+done
+
+# Use valid, benign content with misleading extensions, as in an upload.
+echo 'R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==' | base64 -d >gif.png
+echo '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>' >svg.png
+expect_denied GIF magick identify gif.png
+expect_denied SVG magick identify svg.png
+expect_denied GIF magick -size 2x2 xc:white output.gif
