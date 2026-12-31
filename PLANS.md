@@ -289,6 +289,13 @@ Planning only, 2026-12-30. The owner extended the existing private XML risk acce
 - Actionlint, shell syntax and all 21 CI tests passed. Seven source findings with zero blockers. Trivy 0.77.0 using the Step 22J refreshed database found identical package, version, advisory and severity counts across both images. CVE-2026-6653 remains the sole blocker. The 204 unrated rows still require review.
 - The full local ARM64 development suite with the new policy passed all 2,141 examples using disposable PostgreSQL 18 and Valkey. Pending owner approval for commit and push to trigger hosted CI. No release exception, registry upload or deployment.
 
+### Step 22M — Time-limited private release policy
+
+- Run 53022583532 passed all 2,141 application tests and ImageMagick checks. The sole blocking finding was CVE-2026-6653.
+- Owner approved a 30-day private ARM64 exception for the exact affected Debian libxml2 version without a listed fix. Expires 2027-01-30 00:00 UTC. Supersedes per-image acceptance and public comments. See .github/ci/SECURITY.md. Confirm actual private access manually.
+- The final image checks the policy checksum and format restrictions as UID 1000. The scan verifies the policy label and path. Local trial built from the working tree with the previous commit as base revision, for testing only. Verified its archive and rescanned with Trivy. All 1,121 findings remained visible, one accepted critical and zero automated blockers. All 22 offline CI tests passed.
+- Pending commit and push approval for hosted validation. Review the 204 unrated findings and private registry permissions before promotion. No merge, package publication or deployment authorized.
+
 ### Working Method
 
 - Follow AGENTS.md.

@@ -116,6 +116,11 @@ RUN groupadd --system --gid 1000 app && \
 
 USER 1000:1000
 
+# Bind the private release policy to the tested restrictions in the final stage.
+RUN echo "672da614c6f495ad8b004120338ac6381402464891165be1b8f9fce5b2eaa1bb  /etc/terminus/imagemagick/policy.xml" | sha256sum -c - && \
+    bash scripts/check-imagemagick
+LABEL io.las-pawmas.imagemagick-policy-sha256="672da614c6f495ad8b004120338ac6381402464891165be1b8f9fce5b2eaa1bb"
+
 ENTRYPOINT ["scripts/docker/entrypoint"]
 
 EXPOSE 2300

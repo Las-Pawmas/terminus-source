@@ -9,6 +9,8 @@ on:
 
 env:
   TERMINUS_VERSION: "0.90.0"
+  # Intended deployment scope. Confirm actual private access before release.
+  TERMINUS_EXPOSURE: ${{ vars.TERMINUS_EXPOSURE || 'private' }}
 
 permissions:
   contents: read
@@ -180,8 +182,6 @@ jobs:
         id: scan
         env:
           EXPECTED: ${{ needs.image.outputs.archive_sha }}
-          RISK_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           dir="$RUNNER_TEMP/candidate"
           python3 .github/ci/artifact.py verify "$dir" "$GITHUB_SHA" "$TERMINUS_VERSION" "$EXPECTED"
@@ -226,10 +226,8 @@ jobs:
         run: |
           python3 .github/ci/artifact.py verify "$CANDIDATE" "$GITHUB_SHA" "$TERMINUS_VERSION" "$EXPECTED_SHA256"
           bash .github/ci/scan fs .
-      - name: Recheck the owner decision and image after approval
+      - name: Recheck the exception and image after approval
         env:
-          RISK_COMMIT: ${{ github.sha }}
-          GH_TOKEN: ${{ github.token }}
           CANDIDATE_IDENTITY: ${{ runner.temp }}/candidate/identity.json
         run: bash .github/ci/scan image --input "$RUNNER_TEMP/candidate/terminus.tar"
       - name: Verify crane v0.22.1

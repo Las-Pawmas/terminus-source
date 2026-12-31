@@ -9,27 +9,6 @@ import sys
 import risk
 
 
-PRIVATE_IMAGE_IDS = (
-    "sha256:4eea3c6503832cfd71e95dd2579c299e28caf418f4fe8d7fa5c472bd9356b817",
-    "sha256:d925a729b6e5d93c6e585100fd82d6c49a9a6ed6d380ea58fc976be1110a4869",
-)
-LEGACY_EXPIRY = date(2027, 1, 29)
-
-
-def eligible_xml_risk(report, target, finding):
-    metadata = report.get("Metadata", {})
-    return (
-        report["ArtifactType"] == "container_image"
-        and metadata.get("ImageConfig", {}).get("architecture") == "arm64"
-        and target.get("Class") == "os-pkgs" and target.get("Type") == "debian"
-        and finding["VulnerabilityID"] == "CVE-2026-6653"
-        and finding.get("PkgName") == "libxml2"
-        and finding.get("InstalledVersion") == risk.LIBXML_VERSION
-        and finding.get("Status") == "affected"
-        and not finding.get("FixedVersion")
-    )
-
-
 def summarize(report, today=None, identity=None):
     today = today or datetime.now(timezone.utc).date()
     expiry = None
@@ -67,22 +46,16 @@ def summarize(report, today=None, identity=None):
             advisories.add(advisory)
             counts[severity, bool(fix)] += 1
             if severity == "CRITICAL":
-                if eligible_xml_risk(report, target, finding):
+                if risk.eligible(target, finding):
                     eligible += 1
                 blockers[severity] += 1
             elif severity == "HIGH":
                 if fix or finding.get("Status") not in ("affected", "fix_deferred", "will_not_fix"):
                     blockers[severity] += 1
-    if eligible == 1 and sum(blockers.values()) == 1:
-        if identity is not None and os.environ.get("RISK_COMMIT"):
-            approval = risk.review(identity, today)
-            if approval:
-                expiry = approval[0]
-        elif (identity is None and report["Metadata"].get("ImageID") in PRIVATE_IMAGE_IDS
-              and date(2026, 12, 30) <= today < LEGACY_EXPIRY):
-            expiry = LEGACY_EXPIRY
-        if expiry:
-            blockers["CRITICAL"] -= 1
+    if (eligible == 1 and sum(blockers.values()) == 1 and identity is not None
+            and risk.approved(report["Metadata"], identity, today)):
+        expiry = risk.EXPIRY
+        blockers["CRITICAL"] -= 1
     blocked = sum(blockers.values())
     total = sum(counts.values())
     lines = [

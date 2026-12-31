@@ -1,5 +1,4 @@
 """Exercise the scanner reporting policy without network access."""
-from datetime import date
 import json
 import os
 import runpy
@@ -83,36 +82,6 @@ class ScanSummaryTest(unittest.TestCase):
                                         env=env, capture_output=True)
                 self.assertEqual(result.returncode == 0, expected == "review=scanned")
                 self.assertEqual(output.read_text().strip(), expected)
-
-    def test_private_candidate_exception(self):
-        metadata = dict(ImageID="sha256:4eea3c6503832cfd71e95dd2579c299e28caf418f4fe8d7fa5c472bd9356b817",
-                        ImageConfig={"architecture": "arm64"})
-        for image_id in (metadata["ImageID"], "sha256:d925a729b6e5d93c6e585100fd82d6c49a9a6ed6d380ea58fc976be1110a4869"):
-            with self.subTest(image_id=image_id):
-                self.check_private_image(dict(metadata, ImageID=image_id))
-
-    def check_private_image(self, metadata):
-        finding = dict(Severity="CRITICAL", VulnerabilityID="CVE-2026-6653",
-                       PkgName="libxml2", Status="affected",
-                       InstalledVersion="2.12.7+dfsg+really2.9.14-2.1+deb13u3")
-        targets = [dict(t) for t in TARGETS["container_image"]]
-        targets[0]["Vulnerabilities"] = [finding]
-        report = dict(SchemaVersion=2, ArtifactType="container_image", Metadata=metadata, Results=targets)
-        self.assertEqual(summarize(report, date(2026, 12, 29))[1], 1)
-        self.assertEqual(summarize(report, date(2026, 12, 30))[1], 0)
-        today = date(2027, 1, 28)
-        summary, blocked = summarize(report, today)
-        self.assertEqual(blocked, 0)
-        self.assertIn("CVE-2026-6653 accepted", summary)
-        self.assertEqual(summarize(report, date(2027, 1, 29))[1], 1)
-        for obj, key in [(metadata, "ImageID"), (metadata["ImageConfig"], "architecture"),
-                         *[(finding, k) for k in (*finding, "FixedVersion") if k != "Severity"]]:
-            original = obj.copy()
-            obj[key] = "different"
-            self.assertEqual(summarize(report, today)[1], 1)
-            obj.clear()
-            obj.update(original)
-
 
 if __name__ == "__main__":
     unittest.main()

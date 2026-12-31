@@ -1,64 +1,43 @@
-"""Read a narrowly scoped owner decision without changing the source revision."""
+"""Owner-approved private ARM64 exception. Never renew it from the build date."""
 from datetime import date, timedelta
-import json
 import os
 import re
-import subprocess
 
 REPOSITORY = "Las-Pawmas/terminus-source"
-OWNER_ID = 217387936
 LIBXML_VERSION = "2.12.7+dfsg+really2.9.14-2.1+deb13u3"
+POLICY = "672da614c6f495ad8b004120338ac6381402464891165be1b8f9fce5b2eaa1bb"
+START = date(2026, 12, 31)
+EXPIRY = START + timedelta(days=30)
 
 
-def request_text(identity):
-    if (identity["platform"] != "linux/arm64"
-            or not re.fullmatch(r"[0-9a-f]{40}", identity["revision"])
-            or not re.fullmatch(r"sha256:[0-9a-f]{64}", identity["image_id"])
-            or not re.fullmatch(r"[0-9a-f]{64}", identity["archive_sha256"])):
-        raise ValueError("Invalid candidate identity")
-    return (f"accept private linux/arm64 CVE-2026-6653 debian/libxml2@{LIBXML_VERSION} "
-            f"revision={identity['revision']} image={identity['image_id']} "
-            f"archive={identity['archive_sha256']} until=")
+def eligible(target, finding):
+    return (
+        target.get("Class") == "os-pkgs" and target.get("Type") == "debian"
+        and finding["VulnerabilityID"] == "CVE-2026-6653"
+        and finding.get("PkgName") == "libxml2"
+        and finding.get("InstalledVersion") == LIBXML_VERSION
+        and finding.get("Status") == "affected"
+        and not finding.get("FixedVersion")
+    )
 
 
-def decision(comments, commit, identity, today):
-    prefix = request_text(identity)
-    approvals = []
-    for comment in comments:
-        if ((comment.get("user") or {}).get("id") != OWNER_ID
-                or comment.get("commit_id") != commit or comment.get("path") is not None
-                or comment["updated_at"] != comment["created_at"]):
-            continue
-        body = comment["body"].strip()
-        if not body.startswith(prefix):
-            continue
-        expiry = date.fromisoformat(body[len(prefix):])
-        created = date.fromisoformat(comment["created_at"][:10])
-        if body == prefix + expiry.isoformat() and created <= today < expiry <= created + timedelta(days=30):
-            approvals.append((expiry, comment["id"]))
-    # Duplicates must be resolved by the owner, never pick the longer interval.
-    return approvals[0] if len(approvals) == 1 else None
-
-
-def review(identity, today):
-    commit = os.environ["RISK_COMMIT"]
-    if (os.environ["GITHUB_REPOSITORY"] != REPOSITORY
-            or identity["revision"] != os.environ["GITHUB_SHA"]
-            or not re.fullmatch(r"[0-9a-f]{40}", commit)):
-        raise ValueError("Candidate does not match this workflow")
-    pages = json.loads(subprocess.check_output([
-        "gh", "api", "--paginate", "--slurp",
-        f"repos/{REPOSITORY}/commits/{commit}/comments?per_page=100"
-    ], text=True))
-    approval = decision((item for page in pages for item in page), commit, identity, today)
-    url = f"https://github.com/{REPOSITORY}/commit/{commit}"
-    if approval:
-        expiry, comment_id = approval
-        notice = f"Owner decision [#{comment_id}]({url}#commitcomment-{comment_id}), expires {expiry} UTC."
-    else:
-        notice = (f"No active acceptance. Review the [commit]({url}) and the scan before deciding. "
-                  "For private use only, replace YYYY-MM-DD with the exclusive UTC expiry.\n\n"
-                  f"    {request_text(identity)}YYYY-MM-DD")
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
-        print(notice, file=output)
-    return approval
+def approved(metadata, identity, today):
+    # The workflow verifies the archive before scanning and matches the Trivy
+    # image ID. The final build stage checks the policy bytes and behavior.
+    image = metadata.get("ImageConfig", {})
+    config = image.get("config", {})
+    paths = [v for v in config.get("Env", []) if v.startswith("MAGICK_CONFIGURE_PATH=")]
+    return (
+        START <= today < EXPIRY
+        and os.environ.get("TERMINUS_EXPOSURE") == "private"
+        and os.environ.get("GITHUB_REPOSITORY") == REPOSITORY
+        and re.fullmatch(r"[0-9a-f]{40}", identity.get("revision", ""))
+        and identity["revision"] == os.environ.get("GITHUB_SHA")
+        and re.fullmatch(r"sha256:[0-9a-f]{64}", identity.get("image_id", ""))
+        and identity["image_id"] == metadata.get("ImageID")
+        and re.fullmatch(r"[0-9a-f]{64}", identity.get("archive_sha256", ""))
+        and identity.get("platform") == "linux/arm64"
+        and image.get("architecture") == "arm64" and image.get("os") == "linux"
+        and paths == ["MAGICK_CONFIGURE_PATH=/etc/terminus/imagemagick"]
+        and config.get("Labels", {}).get("io.las-pawmas.imagemagick-policy-sha256") == POLICY
+    )
