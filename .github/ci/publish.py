@@ -11,6 +11,7 @@ import artifact
 REPO = "Las-Pawmas/terminus-source"
 IMAGE = "ghcr.io/las-pawmas/terminus-source"
 BRANCH = "las-pawmas"
+PACKAGE = "orgs/Las-Pawmas/packages/container/terminus-source"
 
 
 def require_release(env):
@@ -29,25 +30,50 @@ def check_package(package):
         raise ValueError("Expected a private package linked to Las Pawmas")
 
 
-def check_inventory():
-    pages = json.loads(subprocess.check_output([
-        "gh", "api", "--paginate", "--slurp",
-        "orgs/Las-Pawmas/packages?package_type=container&per_page=100"
-    ], text=True))
-    for page in pages:
-        for package in page:
-            if package["name"].lower() == "terminus-source":
-                check_package(package)
+def registry_missing(error, allowed):
+    # Reject mixed errors, authentication failures and generic HTTP 404s.
+    message = (error.stderr or "").strip()
+    if re.search(r"denied|unauthorized|forbidden|insufficient|\b(?:401|403)\b", message, re.I):
+        return False
+    codes = re.findall(r"\b[A-Z]+_[A-Z_]+\b", message)
+    return len(codes) == 1 and codes[0] in allowed
+
+
+def check_inventory(crane):
+    try:
+        package = api(PACKAGE)
+    except subprocess.CalledProcessError as error:
+        try:
+            response = json.loads(error.output or "")
+        except ValueError:
+            raise error
+        if not (isinstance(response, dict) and response.get("message") == "Package not found."
+                and str(response.get("status")) == "404"):
+            raise
+
+        # GitHub can hide a package behind 404. Require the authenticated
+        # registry to report the repository itself absent, even for an empty tag list.
+        try:
+            crane("ls", IMAGE)
+        except subprocess.CalledProcessError as lookup:
+            if registry_missing(lookup, {"NAME_UNKNOWN"}):
+                return False
+            raise RuntimeError("Cannot confirm GHCR package absence") from lookup
+        raise RuntimeError("Registry package exists but ownership and visibility are unverified")
+    check_package(package)
+    return True
 
 
 def publish(crane, archive, identity, refs):
     tag = f"{IMAGE}:{identity['version']}"
     crane("validate", "--tarball", str(archive))
-    # A network or authorization failure must never mean that the tag is free.
+    exists = check_inventory(crane)
+    # If a package appeared since inventory, require a fresh ownership check.
+    allowed = {"MANIFEST_UNKNOWN"} if exists else {"NAME_UNKNOWN"}
     try:
         crane("digest", tag)
     except subprocess.CalledProcessError as error:
-        if not re.search(r"\b(MANIFEST_UNKNOWN|NAME_UNKNOWN)\b", error.stderr or ""):
+        if not registry_missing(error, allowed):
             raise RuntimeError("Could not establish registry tag availability") from error
     else:
         raise ValueError("Refusing to replace an existing tag")
@@ -62,7 +88,7 @@ def publish(crane, archive, identity, refs):
     if refs.read_text().strip() != pinned:
         raise ValueError("Tag does not match the pushed manifest")
     print(f"Uploaded {pinned}. Checking remote image.")
-    check_package(api("orgs/Las-Pawmas/packages/container/terminus-source"))
+    check_package(api(PACKAGE))
     manifest = json.loads(crane("manifest", pinned))
     if manifest["config"]["digest"] != identity["image_id"]:
         raise ValueError("Published configuration differs from the candidate")
@@ -77,7 +103,6 @@ def main():
     artifact.main("verify", root, os.environ["GITHUB_SHA"], os.environ["TERMINUS_VERSION"],
                   os.environ["EXPECTED_SHA256"])
     identity = json.loads((root / "identity.json").read_text())
-    check_inventory()
     with tempfile.TemporaryDirectory() as auth:
         env = dict(os.environ, DOCKER_CONFIG=auth)
         token = env.pop("GH_TOKEN")

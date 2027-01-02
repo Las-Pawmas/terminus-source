@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import publish
 
@@ -56,6 +56,57 @@ class PublishTest(unittest.TestCase):
                         {"visibility": "private", "repository": {"full_name": "other/project"}}):
             with self.assertRaises(ValueError):
                 publish.check_package(package)
+
+    def test_destination_inventory(self):
+        with patch("publish.api", return_value=self.api(publish.PACKAGE)) as lookup:
+            publish.check_inventory(self.crane)
+            lookup.assert_called_once_with("orgs/Las-Pawmas/packages/container/terminus-source")
+            lookup.return_value = {"visibility": "public"}
+            with self.assertRaises(ValueError):
+                publish.check_inventory(self.crane)
+
+    def missing_package(self):
+        body = {"message": "Package not found.", "status": "404"}
+        return subprocess.CalledProcessError(1, "gh", output=json.dumps(body))
+
+    def test_masked_404_stops_before_push(self):
+        for result in ("", "existing-tag", "DENIED", "UNAUTHORIZED", "MANIFEST_UNKNOWN",
+                       "404", "timeout", "403 NAME_UNKNOWN", "NAME_UNKNOWN DENIED"):
+            with self.subTest(result=result), patch("publish.api", side_effect=self.missing_package()):
+                crane = Mock(return_value=result)
+                if result not in ("", "existing-tag"):
+                    crane.side_effect = [None, subprocess.CalledProcessError(1, "ls", stderr=result)]
+                with self.assertRaises(RuntimeError):
+                    publish.publish(crane, "archive", self.identity, self.refs)
+                self.assertEqual([c.args[0] for c in crane.call_args_list], ["validate", "ls"])
+                crane.assert_called_with("ls", publish.IMAGE)
+
+    def test_ambiguous_api_errors_stop(self):
+        for body in ("", "timeout", '{"status":"404","message":"Not Found"}',
+                     '{"status":"403","message":"Package not found."}', '{"status":"400"}'):
+            error = subprocess.CalledProcessError(1, "gh", output=body)
+            with patch("publish.api", side_effect=error), self.assertRaises(subprocess.CalledProcessError):
+                publish.check_inventory(self.crane)
+        self.assertFalse(self.calls)
+
+    def test_first_upload_requires_consistent_absence(self):
+        def registry(*args):
+            if args[0] == "ls":
+                raise subprocess.CalledProcessError(1, args, stderr="NAME_UNKNOWN")
+            return self.crane(*args)
+
+        for error in (None, "MANIFEST_UNKNOWN", "DENIED", "NAME_UNKNOWN UNAUTHORIZED"):
+            self.error = error
+            with patch("publish.api", side_effect=self.missing_package()), self.assertRaises(
+                    (ValueError, RuntimeError)):
+                publish.publish(registry, "archive", self.identity, self.refs)
+            self.assertFalse(self.refs.exists())
+
+        self.error = "NAME_UNKNOWN"
+        responses = [self.missing_package(), {"object": {"sha": self.head}}, self.api(publish.PACKAGE)]
+        with patch("publish.api", side_effect=responses), patch("builtins.print"):
+            publish.publish(registry, "archive", self.identity, self.refs)
+        self.assertEqual(sum(cmd[0] == "push" for cmd in self.calls), 1)
 
     def test_collision_and_ambiguous_errors(self):
         for error in (None, "UNAUTHORIZED", "timeout", "DENIED"):
