@@ -14,7 +14,7 @@ RSpec.shared_context "with application dependencies" do
       api_uri: "https://localhost",
       fonts_root: temp_dir,
       git_tag: "1.2.3",
-      git_latest_sha: "abcdefghijkl"
+      git_latest_sha: "local"
     )
   end
 end

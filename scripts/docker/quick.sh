@@ -46,12 +46,15 @@ if [[ ! -w "." ]]; then
   abort "Current directory is not writable. Please choose a writable location and retry."
 fi
 
-if [[ -d "terminus" ]]; then
+if [[ -d "terminus-source" ]]; then
   abort "Terminus project directory exists. Please remove or run from a different location."
 fi
 
-git clone https://github.com/usetrmnl/terminus
-cd terminus
+git clone --branch las-pawmas https://github.com/Las-Pawmas/terminus-source.git
+cd terminus-source
 printf "%s\n" "Terminus has been cloned into: $PWD."
+if grep -q "ghcr.io/" compose.yml; then
+  abort "This branch still uses registry images. Review the release branch before starting."
+fi
 bin/setup docker
-docker compose up --pull always
+docker compose up --build

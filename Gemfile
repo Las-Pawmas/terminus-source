@@ -34,8 +34,20 @@ gem "marcel", "~> 2.1"
 gem "metapath", "~> 0.0"
 gem "mini_magick", "~> 5.2"
 gem "nori", "~> 2.7"
+gem "opentelemetry-exporter-otlp", "0.37.1", require: false
+gem "opentelemetry-instrumentation-pg", "0.37.2", require: false
+gem "opentelemetry-instrumentation-rack", "0.32.0", require: false
+gem "opentelemetry-exporter-otlp-logs", "0.7.1", require: false
+gem "opentelemetry-exporter-otlp-metrics", "0.15.2", require: false
+gem "opentelemetry-instrumentation-redis", "0.29.1", require: false
+gem "opentelemetry-instrumentation-sidekiq", "0.29.1", require: false
+gem "opentelemetry-instrumentation-http", "0.31.0", require: false
+gem "opentelemetry-metrics-sdk", "0.24.1", require: false
+gem "opentelemetry-logs-sdk", "0.8.1", require: false
+gem "opentelemetry-sdk", "1.14.0", require: false
 gem "pg", "~> 1.6", force_ruby_platform: true
 gem "pipeable", "~> 2.0"
+gem "psych", "5.5.5"
 gem "puma", "~> 8.0"
 gem "rack-attack", "~> 6.7"
 gem "redcarpet", "~> 3.6"
@@ -62,7 +74,7 @@ group :quality do
   gem "git-lint", "~> 11.0"
   gem "reek", "~> 6.5", require: false
   gem "rubocop-sequel", "~> 0.3"
-  gem "simplecov", "~> 1.0", require: false
+  gem "simplecov", "1.3.3", require: false
 end
 
 group :development, :test do

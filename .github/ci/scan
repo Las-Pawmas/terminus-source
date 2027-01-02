@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+case "$(uname -m)" in
+  x86_64) arch=64bit; sha=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 ;;
+  aarch64) arch=ARM64; sha=fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595 ;;
+  *) exit 2 ;;
+esac
+dir=$(mktemp -d)
+curl -fsSL --retry 3 "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-${arch}.tar.gz" -o "$dir/trivy.tgz"
+echo "$sha  $dir/trivy.tgz" | sha256sum -c -
+tar -xzf "$dir/trivy.tgz" -C "$dir" trivy
+mode=$1
+shift
+# Preserve the full table in the job log. Scanner errors fail before reporting.
+# Python decides which findings block. Scanner and conversion errors still fail immediately.
+"$dir/trivy" "$mode" --scanners vuln --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 0 \
+  --no-progress --format json --output "$dir/report.json" "$@"
+"$dir/trivy" convert --format table "$dir/report.json"
+python3 "$(dirname "$0")/scan-summary.py" "$dir/report.json"

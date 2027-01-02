@@ -606,7 +606,7 @@ curl -X "DELETE" "https://localhost:2443/api/devices/1" \
 
 === Extensions
 
-Allows you to manage your link:https://github.com/usetrmnl/terminus/blob/main/doc/extensions.adoc[Extensions].
+Allows you to manage your link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/extensions.adoc[Extensions].
 
 .GET Request
 [%collapsible]
@@ -918,7 +918,7 @@ curl -X "DELETE" "https://localhost:2443/api/extensions/1" \
 
 === Extension Exchanges
 
-Allows you to manage the exchanges of each link:https://github.com/usetrmnl/terminus/blob/main/doc/extensions.adoc[Extension]. These are what allow you to obtain data from multiple sources.
+Allows you to manage the exchanges of each link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/extensions.adoc[Extension]. These are what allow you to obtain data from multiple sources.
 
 💡 When using POST or PATCH, there will be a slight delay in updating of associated `data` or `errors`. This is due to background jobs being enqueued which might take a few seconds to process. Use GET to acquire updated responses if desired.
 

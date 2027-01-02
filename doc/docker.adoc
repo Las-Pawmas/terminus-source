@@ -3,18 +3,15 @@
 :figure-caption!:
 
 :caddy_link: link:https://caddyserver.com[Caddy]
-:doc_configuration_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/configuration.adoc[Configuration]
+:doc_configuration_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/configuration.adoc[Configuration]
 :docker_compose_link: link:https://docs.docker.com/compose[Docker Compose]
 :docker_link: link:https://www.docker.com[Docker]
-:precompiled_images_link: link:https://ghcr.io/usetrmnl/terminus[Precompiled Images]
 :ruby_link: link:https://www.ruby-lang.org[Ruby]
 :unraid_link: link:https://unraid.net[Unraid]
 
 = Docker
 
-We provide {docker_link} support in case you don't want to use our {ruby_link} stack. This includes both a development and production environment. In most cases, you'll want to use {docker_compose_link} to manage the stack. Pre-built Docker link:https://github.com/usetrmnl/terminus/pkgs/container/terminus[images] for AMD 64 and ARM 64 are included as well.
-
-Continue reading to learn more.
+Las Pawmas uses Kubernetes for deployment. The optional Compose setup builds Terminus locally from this checkout.
 
 toc::[]
 
@@ -31,8 +28,8 @@ To get setup, run:
 
 [source,bash]
 ----
-git clone https://github.com/usetrmnl/terminus
-cd terminus
+git clone --branch las-pawmas https://github.com/Las-Pawmas/terminus-source.git
+cd terminus-source
 bin/setup docker
 ----
 
@@ -42,7 +39,7 @@ To get upgrade, run:
 
 [source,bash]
 ----
-cd terminus
+cd terminus-source
 bin/upgrade docker
 ----
 
@@ -54,45 +51,15 @@ You'll want to customize the environment variables in your `.env` file so your d
 
 💡 When making environment variable changes (or the `.env` file in general), ensure you restart Docker (or Docker Compose) to apply the changes.
 
-== Images
-
-To use pre-built images, run either of the following:
-
-[source,bash]
-----
-# Latest
-docker pull ghcr.io/usetrmnl/terminus:latest
-
-# Specific version.
-docker pull ghcr.io/usetrmnl/terminus:<version>
-----
-
 == Compose
 
-Use {docker_compose_link} to quickly launch the entire stack for development or production environments. You can also update `compose.dev.yml` or `compose.yml` to use the pre-built or local images as follows:
-
-*Local Image Only*
-
-[source,yaml]
-----
-build:
-  context: .
-----
-
-*Pre-Built Image Only*
-
-[source,yaml]
-----
-image: ghcr.io/usetrmnl/terminus:latest
-----
-
-Further details can be found in the `compose.yml` or `compose.dev.yml` files at the root of this project.
+Run `docker compose up --build` to build the local application image for initialization, web and worker services. Rebuild after changing the checkout.
 
 == Single Stack
 
 If you want to run the entire software stack within a single container, using Docker instead of Docker Compose, this can be done since this is helpful for self-hosting on operating systems like {unraid_link}, for example.
 
-To start, you might want to build a local image first especially if wanting to quickly experiment. Otherwise, you can skip the following and use one of the official {precompiled_images_link}.
+Build a local image first.
 
 [source,bash]
 ----
@@ -127,7 +94,7 @@ Here's the breakdown of what the above is doing:
 - `--env KEYVALUE_URL`: Ensures you connect to your Valkey database using the same technique as used for PostgreSQL.
 - `--volume`: Maps local public assets to the path within the container as configured via the `Dockerfile`. This is done by mapping the local project root to the container root as configured via the `Dockerfile`. If needing separate volumes as used in `comppose.yml`, you'd need to add a volume for each `public` sub directory instead.
 - `--publish`: Ensures the internal port mapped to the external port for connection (both are identical in this case). Feel free to customize as needed.
-- `terminus`: The local image as built above. Otherwise, swap with one of the {precompiled_images_link} if you don't want a manually built image.
+- `terminus`: The local image built above.
 - `sh -c`: Launches both the web and worker services. The `wait` command ensures all services launch without issue. Otherwise, the first one to fail brings all of them down.
 
 == Development

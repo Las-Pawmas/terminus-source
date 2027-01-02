@@ -49,27 +49,18 @@ module Terminus
         to_time value
       end
 
-      def git_link kernel: Kernel
+      def git_link
         settings = Hanami.app[:settings]
-        tag_sha = kernel.`("git rev-parse --quiet --short #{settings.git_tag}^{}").strip
+        revision = settings.git_latest_sha
+        source = "https://github.com/Las-Pawmas/terminus-source"
 
-        tag_sha == settings.git_latest_sha ? git_version_link : git_latest_link
-      end
-
-      def git_latest_link
-        settings = Hanami.app[:settings]
-
-        link_to "Latest (ahead of #{settings.git_tag})",
-                "https://github.com/usetrmnl/terminus/commit/#{settings.git_latest_sha}",
-                class: :link
-      end
-
-      def git_version_link
-        tag = Hanami.app[:settings].git_tag
-
-        link_to "Version #{tag}",
-                "https://alchemists.io/projects/terminus/versions/#{tag}/",
-                class: :link
+        if revision.match?(/\A[0-9a-f]{40}\z/)
+          link_to "Version #{settings.git_tag} (#{revision[0, 12]})",
+                  "#{source}/commit/#{revision}",
+                  class: :link
+        else
+          link_to "Version #{settings.git_tag} (local)", source, class: :link
+        end
       end
 
       def human_at(value) = (value.strftime "%B %d %Y at %I:%M %p" if value)

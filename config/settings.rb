@@ -19,10 +19,10 @@ module Terminus
             default: Hanami.app.root.join("public/fonts")
     setting :git_latest_sha,
             constructor: Types::Params::String,
-            default: `git rev-parse --short HEAD`.strip
+            default: "local"
     setting :git_tag,
             constructor: Types::Params::String,
-            default: `git tag --list --sort=taggerdate | tail -n 1`.strip
+            default: "0.90.0"
     setting :firmware_synchronizer, constructor: Types::Params::Bool, default: true
     setting :font_synchronizer, constructor: Types::Params::Bool, default: true
     setting :http_timeout_connect,

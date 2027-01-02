@@ -2,7 +2,9 @@ name: "terminus"
 
 services:
   init-certificates:
-    image: ghcr.io/usetrmnl/terminus:latest
+    build: .
+    image: localhost/las-pawmas/terminus-source:local
+    pull_policy: never
     user: root
     environment:
       CERTIFICATE_URLS: ${CERTIFICATE_URLS:-}
@@ -14,7 +16,8 @@ services:
 
   web:
     init: true
-    image: ghcr.io/usetrmnl/terminus:latest
+    image: localhost/las-pawmas/terminus-source:local
+    pull_policy: never
     environment:
       HANAMI_PORT: ${HANAMI_PORT}
       API_URI: ${API_URI}
@@ -51,7 +54,8 @@ services:
 
   worker:
     init: true
-    image: ghcr.io/usetrmnl/terminus:latest
+    image: localhost/las-pawmas/terminus-source:local
+    pull_policy: never
     environment:
       HANAMI_PORT: ${HANAMI_PORT}
       API_URI: ${API_URI}

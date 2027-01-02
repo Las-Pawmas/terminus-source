@@ -1,19 +1,20 @@
 organization:
-  label: "Alchemists"
-  uri: "https://alchemists.io"
+  label: "Las Pawmas"
+  uri: "https://github.com/Las-Pawmas"
 project:
-  owner: "usetrmnl"
+  owner: "Las-Pawmas"
+  name: "terminus-source"
   uri:
-    icon: "https://alchemists.io/favicon.ico"
-    logo: "%<organization_uri>s/images/projects/%<project_name>s/logo.png"
+    icon: "https://github.com/Las-Pawmas.png"
+    logo: "https://github.com/Las-Pawmas.png"
 syndication:
   id: "%<project_uri_version>s/%<id>s"
   links:
     - label: "%<organization_label>s: %<project_label>s (web)"
       mime: "text/html"
       relation: "alternate"
-      uri: "%<project_uri_home>s/versions"
+      uri: "https://github.com/Las-Pawmas/terminus-source/commits/las-pawmas"
     - label: "%<organization_label>s: %<project_label>s (feed)"
       mime: "application/atom+xml"
       relation: "self"
-      uri: "%<organization_uri>s/feeds/projects/%<project_name>s.xml"
+      uri: "https://github.com/Las-Pawmas/terminus-source/commits/las-pawmas.atom"

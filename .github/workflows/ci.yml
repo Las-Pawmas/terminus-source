@@ -1,0 +1,243 @@
+name: Terminus CI
+
+on:
+  pull_request:
+    branches: [las-pawmas]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [las-pawmas]
+
+env:
+  TERMINUS_VERSION: "0.90.0"
+  # Intended deployment scope. Confirm actual private access before release.
+  TERMINUS_EXPOSURE: ${{ vars.TERMINUS_EXPOSURE || 'private' }}
+
+permissions:
+  contents: read
+
+# Only the protected release job can write packages.
+
+concurrency:
+  group: terminus-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  application:
+    name: Ruby quality and application tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HANAMI_ENV: test
+      HANAMI_PORT: "2300"
+      API_URI: http://localhost:2300
+      KEYVALUE_URL: redis://127.0.0.1:6379/1
+      DATABASE_URL: postgres:///terminus_test
+      COVERAGE: "no"
+      BUNDLE_FROZEN: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          bundler-cache: true
+      - name: Check Ruby syntax and lint telemetry
+        run: |
+          git ls-files -z '*.rb' config.ru Gemfile | xargs -0 -n1 -P4 ruby -c > /dev/null
+          bundle exec rubocop --only Lint --ignore-disable-comments config/initializers/otel*.rb config/initializers/opentelemetry.rb spec/telemetry_smoke.rb
+      - name: Test telemetry isolation and propagation
+        run: bundle exec ruby spec/telemetry_smoke.rb
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Prepare PostgreSQL 18 and disposable test services
+        run: |
+          # The checked-in dump uses transaction_timeout, introduced in PostgreSQL 17.
+          sudo apt-get update -qq
+          if ! apt-cache show postgresql-18 >/dev/null 2>&1; then
+            curl -fsSL --retry 3 https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$RUNNER_TEMP/pgdg.asc"
+            echo "0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76  $RUNNER_TEMP/pgdg.asc" | sha256sum -c -
+            sudo install -m 644 "$RUNNER_TEMP/pgdg.asc" /usr/share/keyrings/terminus-pgdg.asc
+            echo 'deb [signed-by=/usr/share/keyrings/terminus-pgdg.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/terminus-pgdg.list
+            sudo apt-get update -qq
+          fi
+          sudo apt-get install -y libpng-dev libjpeg-dev libwebp-dev redis-server postgresql-18 postgresql-client-18
+          sudo systemctl start redis-server
+          # Package installation may leave only an older major version's main cluster.
+          sudo pg_createcluster 18 terminus --start
+          port=$(pg_lsclusters -h 18 terminus | awk '{print $3}')
+          test -n "$port"
+          sudo -u postgres /usr/lib/postgresql/18/bin/createuser -p "$port" --createdb "$USER"
+          /usr/lib/postgresql/18/bin/psql -p "$port" -d postgres -c 'SHOW transaction_timeout'
+          echo "PGPORT=$port" >> "$GITHUB_ENV"
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+      - name: Build ImageMagick 7 for the test runner
+        run: |
+          # Match the runtime's upstream version and Q16 non-HDRI pixel format.
+          version=7.1.1-43
+          prefix="$RUNNER_TEMP/imagemagick"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://codeload.github.com/ImageMagick/ImageMagick/tar.gz/refs/tags/$version" -o imagemagick.tar.gz
+          echo "ceb972266b23dc7c1cfce0da5a7f0c9acfb4dc81f40eb542a49476fedbc2618f  imagemagick.tar.gz" | sha256sum -c -
+          tar -xzf imagemagick.tar.gz
+          cd "ImageMagick-$version"
+          ./configure --prefix="$prefix" --with-quantum-depth=16 --disable-hdri --disable-shared --without-perl --without-magick-plus-plus
+          make -j"$(nproc)"
+          make install
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          echo "MAGICK_CONFIGURE_PATH=$GITHUB_WORKSPACE/config/imagemagick" >> "$GITHUB_ENV"
+      - name: Verify ImageMagick version and image formats
+        run: |
+          magick -version
+          magick -version | grep -F 'ImageMagick 7.1.1-43 Q16 '
+          bash scripts/check-imagemagick
+      - name: Prepare test schema and assets
+        run: |
+          mkdir -p log tmp
+          npm ci
+          bin/hanami db prepare
+          bin/hanami assets compile
+      - name: Run RSpec
+        run: bundle exec rspec
+
+  dependencies:
+    name: Dependency vulnerability scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify scan policy
+        run: |
+          python3 -B .github/ci/test-scan-summary.py
+          python3 -B .github/ci/test-risk.py
+      - run: bash .github/ci/scan fs .
+
+  image:
+    name: Build and retain ARM64 candidate
+    outputs:
+      archive_sha: ${{ steps.build.outputs.sha256 }}
+      artifact_id: ${{ steps.archive.outputs.artifact-id }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test archive verification
+        run: |
+          python3 -B .github/ci/test-artifact.py
+          python3 -B .github/ci/test-publish.py
+      - name: Build Linux ARM64 image with standalone BuildKit
+        id: build
+        run: bash .github/ci/build-arm64
+      - name: Verify archive before retention
+        env:
+          EXPECTED: ${{ steps.build.outputs.sha256 }}
+        run: |
+          python3 .github/ci/artifact.py verify "$RUNNER_TEMP/candidate" "$GITHUB_SHA" "$TERMINUS_VERSION" "$EXPECTED"
+          echo "Archive SHA-256 for $GITHUB_SHA is $EXPECTED" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain candidate for review
+        id: archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: terminus-${{ env.TERMINUS_VERSION }}-lp.${{ github.sha }}-arm64-unreviewed-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/candidate/terminus.tar
+            ${{ runner.temp }}/candidate/identity.json
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 1
+
+  scan_candidate:
+    name: Scan retained ARM64 candidate
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      review: ${{ steps.scan.outputs.review }}
+      archive_sha: ${{ steps.scan.outputs.archive_sha }}
+    steps:
+      - name: Require the original build outputs
+        env:
+          ARTIFACT_ID: ${{ needs.image.outputs.artifact_id }}
+          EXPECTED: ${{ needs.image.outputs.archive_sha }}
+        run: |
+          test -n "$ARTIFACT_ID"
+          test -n "$EXPECTED"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.image.outputs.artifact_id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/candidate
+      - name: Verify and rescan without rebuilding
+        id: scan
+        env:
+          EXPECTED: ${{ needs.image.outputs.archive_sha }}
+        run: |
+          dir="$RUNNER_TEMP/candidate"
+          python3 .github/ci/artifact.py verify "$dir" "$GITHUB_SHA" "$TERMINUS_VERSION" "$EXPECTED"
+          CANDIDATE_IDENTITY="$dir/identity.json" bash .github/ci/scan image --input "$dir/terminus.tar"
+          python3 .github/ci/artifact.py verify "$dir" "$GITHUB_SHA" "$TERMINUS_VERSION" "$EXPECTED"
+          echo "archive_sha=$EXPECTED" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish approved ARM64 image
+    needs: [application, dependencies, image, scan_candidate]
+    if: >-
+      success() &&
+      github.repository == 'Las-Pawmas/terminus-source' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/las-pawmas' &&
+      needs.scan_candidate.outputs.review == 'scanned' &&
+      needs.scan_candidate.outputs.archive_sha == needs.image.outputs.archive_sha &&
+      needs.image.outputs.artifact_id != '' &&
+      needs.image.outputs.archive_sha != ''
+    environment: ghcr-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    env:
+      EXPECTED_SHA256: ${{ needs.image.outputs.archive_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.image.outputs.artifact_id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/candidate
+      - name: Verify the approved archive and refresh vulnerability checks
+        env:
+          CANDIDATE: ${{ runner.temp }}/candidate
+        run: |
+          python3 .github/ci/artifact.py verify "$CANDIDATE" "$GITHUB_SHA" "$TERMINUS_VERSION" "$EXPECTED_SHA256"
+          bash .github/ci/scan fs .
+      - name: Recheck the exception and image after approval
+        env:
+          CANDIDATE_IDENTITY: ${{ runner.temp }}/candidate/identity.json
+        run: bash .github/ci/scan image --input "$RUNNER_TEMP/candidate/terminus.tar"
+      - name: Verify crane v0.22.1
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz -o crane.tar.gz
+          echo "0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0  crane.tar.gz" | sha256sum -c -
+          tar -xzf crane.tar.gz crane
+      - name: Publish once and validate by digest
+        env:
+          CANDIDATE: ${{ runner.temp }}/candidate
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/ci/publish.py

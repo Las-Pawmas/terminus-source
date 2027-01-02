@@ -228,4 +228,4 @@ You can attach sensors to your Raspberry PI which allows you to access sensor re
 
 == API
 
-Extensions have a robust API which is of great aid when not always needing the UI. For further detaails, check out the link:https://github.com/usetrmnl/terminus/blob/main/doc/api.adoc[API Documentation].
+Extensions have a robust API which is of great aid when not always needing the UI. For further detaails, check out the link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/api.adoc[API Documentation].

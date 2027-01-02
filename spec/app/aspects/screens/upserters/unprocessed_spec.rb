@@ -13,8 +13,7 @@ RSpec.describe Terminus::Aspects::Screens::Upserters::Unprocessed, :db do
     it "answers screen" do
       result = upserter.call mold.with(
         model_id: model.id,
-        content: "https://raw.githubusercontent.com/usetrmnl/terminus/main/spec" \
-                 "/support/fixtures/test.png"
+        content: SPEC_ROOT.join("support/fixtures/test.png").to_s
       )
 
       expect(result.success).to have_attributes(

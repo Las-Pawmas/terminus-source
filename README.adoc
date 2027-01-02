@@ -4,17 +4,17 @@
 
 :chrome_link: link:https://www.google.com/chrome[Google Chrome]
 :core_api_link: link:https://trmnl.com/api-docs/index.html[Core API]
-:doc_api_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/api.adoc[API]
-:doc_configuration_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/configuration.adoc[Configuration]
-:doc_development_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/development.adoc[Development]
-:doc_devices_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/devices.adoc[Devices]
-:doc_docker_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/docker.adoc[Docker]
-:doc_extensions_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/extensions.adoc[Extensions]
-:doc_internationalization_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/internationalization.adoc[Internationalization]
-:doc_jobs_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/jobs.adoc[Jobs]
-:doc_hardware_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/hardware.adoc[Hardware]
-:doc_render_link: link:[link:https://github.com/usetrmnl/terminus/blob/main/doc/render.adoc[Render]]
-:doc_screens_link: link:https://github.com/usetrmnl/terminus/blob/main/doc/screens.adoc[Screens]
+:doc_api_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/api.adoc[API]
+:doc_configuration_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/configuration.adoc[Configuration]
+:doc_development_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/development.adoc[Development]
+:doc_devices_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/devices.adoc[Devices]
+:doc_docker_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/docker.adoc[Docker]
+:doc_extensions_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/extensions.adoc[Extensions]
+:doc_internationalization_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/internationalization.adoc[Internationalization]
+:doc_jobs_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/jobs.adoc[Jobs]
+:doc_hardware_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/hardware.adoc[Hardware]
+:doc_render_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/render.adoc[Render]
+:doc_screens_link: link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/screens.adoc[Screens]
 :docker_link: link:https://www.docker.com[Docker]
 :dragonfly_link: link:https://www.dragonflydb.io[Dragonfly]
 :esbuild_link: link:https://esbuild.github.io[esbuild]
@@ -119,12 +119,15 @@ To immediately spin up Terminus on your local machine using {docker_link}, run:
 
 [source,bash]
 ----
-curl https://raw.githubusercontent.com/usetrmnl/terminus/refs/heads/main/scripts/docker/quick.sh | bash
+git clone --branch las-pawmas https://github.com/Las-Pawmas/terminus-source.git
+cd terminus-source
+bin/setup docker
+docker compose up --build
 ----
 
 Once launched, open `http://localhost:2300` in your browser then click the _Register_ link to register and log into the system.
 
-⚠️ This script is not idempotent which means you can't run it more than once since your database credentials will be different each time. This is only meant for getting up and running quickly to explore the feature set, not permanent use. For permanent use, see the link:https://github.com/usetrmnl/terminus/blob/main/doc/docker.adoc[Docker] documentation.
+⚠️ This quick start is not idempotent which means you can't run it more than once since your database credentials will be different each time. This is only meant for getting up and running quickly to explore the feature set, not permanent use. For permanent use, see the link:https://github.com/Las-Pawmas/terminus-source/blob/las-pawmas/doc/docker.adoc[Docker] documentation.
 
 == Setup
 
@@ -132,8 +135,8 @@ To set up this project for local development, run:
 
 [source,bash]
 ----
-git clone https://github.com/usetrmnl/terminus
-cd terminus
+git clone --branch las-pawmas https://github.com/Las-Pawmas/terminus-source.git
+cd terminus-source
 bin/setup
 ----
 
@@ -145,7 +148,7 @@ To upgrade this project for local development, run:
 
 [source,bash]
 ----
-cd terminus
+cd terminus-source
 bin/upgrade
 ----
 
@@ -193,8 +196,8 @@ See {doc_devices_link} documentation for details.
 
 In accordance with the {unbrickable_pledge_link}, the latest version of Terminus always supports the latest version of our {firmware_link}. If you are running on older firmware, you'll need to use an older version of Terminus. Here's a rough breakdown of the Firmware version history where changes were applied that might cause issues if you haven't upgraded your devices in a while:
 
-* *Firmware 1.6.9* (and lower): Supported by Terminus link:https://github.com/usetrmnl/terminus/releases/tag/0.41.0[0.41.0] and lower.
-* *Firmware 1.6.10* (and higher): Supported by Terminus link:https://github.com/usetrmnl/terminus/releases/tag/0.42.0[0.42.0] and higher.
+* *Firmware 1.6.9* (and lower): Supported by Terminus 0.41.0 and lower.
+* *Firmware 1.6.10* (and higher): Supported by Terminus 0.42.0 and higher.
 
 In case it's of interest, unofficial firmware specific Waveshare (device and display) can be found here:
 
@@ -261,7 +264,7 @@ While this project is distributed under the permissive link:/LICENSE.adoc[MIT Li
 
 == link:https://alchemists.io/policies/developer_certificate_of_origin[Developer Certificate of Origin]
 
-== link:https://alchemists.io/projects/terminus/versions[Versions]
+== link:https://github.com/Las-Pawmas/terminus-source/commits/las-pawmas[Versions]
 
 == link:https://alchemists.io/community[Community]
 
