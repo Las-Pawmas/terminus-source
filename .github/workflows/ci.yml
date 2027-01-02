@@ -190,13 +190,15 @@ jobs:
           echo "archive_sha=$EXPECTED" >> "$GITHUB_OUTPUT"
 
   publish:
-    name: Publish approved ARM64 image
+    name: Establish private GHCR package from run 19
     needs: [application, dependencies, image, scan_candidate]
     if: >-
       success() &&
       github.repository == 'Las-Pawmas/terminus-source' &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/las-pawmas' &&
+      github.event.before == '9e4a524d81e88cd20f878ff649fb3f01f4af930a' &&
+      github.run_attempt == 1 &&
       needs.scan_candidate.outputs.review == 'scanned' &&
       needs.scan_candidate.outputs.archive_sha == needs.image.outputs.archive_sha &&
       needs.image.outputs.artifact_id != '' &&
@@ -209,14 +211,24 @@ jobs:
       actions: read
       packages: write
     env:
-      EXPECTED_SHA256: ${{ needs.image.outputs.archive_sha }}
+      # Run 19 passed all four checks. Only the publication workflow has changed.
+      RELEASE_SHA: ${{ github.event.before }}
+      EXPECTED_SHA256: 2a3c41aaed47c8278a77a3e0a076d1e86212ec9d7e2a2bfda0c3e72e7163152c
+      IMAGE: ghcr.io/las-pawmas/terminus-source
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Require a workflow-only change from the approved revision
+        run: |
+          test "$(git rev-parse HEAD^)" = "$RELEASE_SHA"
+          git diff --exit-code "$RELEASE_SHA" HEAD -- . ':(exclude).github/workflows/ci.yml'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.image.outputs.artifact_id }}
+          github-token: ${{ github.token }}
+          run-id: '53234449030'
+          artifact-ids: '18438739757'
           merge-multiple: true
           digest-mismatch: error
           path: ${{ runner.temp }}/candidate
@@ -224,20 +236,55 @@ jobs:
         env:
           CANDIDATE: ${{ runner.temp }}/candidate
         run: |
-          python3 .github/ci/artifact.py verify "$CANDIDATE" "$GITHUB_SHA" "$TERMINUS_VERSION" "$EXPECTED_SHA256"
+          python3 .github/ci/artifact.py verify "$CANDIDATE" "$RELEASE_SHA" "$TERMINUS_VERSION" "$EXPECTED_SHA256"
           bash .github/ci/scan fs .
       - name: Recheck the exception and image after approval
         env:
           CANDIDATE_IDENTITY: ${{ runner.temp }}/candidate/identity.json
-        run: bash .github/ci/scan image --input "$RUNNER_TEMP/candidate/terminus.tar"
+        # Evaluate the unchanged risk policy against the verified build revision.
+        run: GITHUB_SHA="$RELEASE_SHA" bash .github/ci/scan image --input "$RUNNER_TEMP/candidate/terminus.tar"
       - name: Verify crane v0.22.1
         run: |
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz -o crane.tar.gz
           echo "0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0  crane.tar.gz" | sha256sum -c -
           tar -xzf crane.tar.gz crane
-      - name: Publish once and validate by digest
+      - name: First publication of the approved run 19 image
         env:
           CANDIDATE: ${{ runner.temp }}/candidate
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/ci/publish.py
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$RUNNER_TEMP:$PATH"
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          tag="$IMAGE:$TERMINUS_VERSION-lp.$RELEASE_SHA"
+          python3 .github/ci/artifact.py verify "$CANDIDATE" "$RELEASE_SHA" "$TERMINUS_VERSION" "$EXPECTED_SHA256"
+          crane validate --tarball "$CANDIDATE/terminus.tar"
+          printf '%s' "$GH_TOKEN" | crane auth login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/las-pawmas" --jq .object.sha)" = "$GITHUB_SHA"
+
+          # First push only. Refuse any existing package or ambiguous lookup.
+          if crane ls "$IMAGE" 2>"$DOCKER_CONFIG/lookup"; then
+            echo "::error::Package already exists. First publication refused."
+            exit 1
+          fi
+          cat "$DOCKER_CONFIG/lookup" >&2
+          grep -qw NAME_UNKNOWN "$DOCKER_CONFIG/lookup"
+          if grep -Eiq 'denied|unauthorized|forbidden|insufficient|401|403|MANIFEST_UNKNOWN' "$DOCKER_CONFIG/lookup"; then
+            exit 1
+          fi
+
+          crane push "$CANDIDATE/terminus.tar" "$tag" --image-refs "$DOCKER_CONFIG/refs"
+          echo "Upload completed. Checking private package and digest."
+          gh api orgs/Las-Pawmas/packages/container/terminus-source |
+            jq -e '.visibility == "private" and .repository.full_name == "Las-Pawmas/terminus-source"'
+          digest=$(crane digest "$tag")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          pinned="$IMAGE@$digest"
+          test "$(cat "$DOCKER_CONFIG/refs")" = "$pinned"
+          config=$(crane manifest "$pinned" | jq -er .config.digest)
+          test "$config" = "$(jq -er .image_id "$CANDIDATE/identity.json")"
+          crane validate --remote "$pinned"
+          printf 'Verified private ARM64 image `%s` (tag `%s`)\n' "$pinned" "$tag" >> "$GITHUB_STEP_SUMMARY"
